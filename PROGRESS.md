@@ -67,3 +67,17 @@
   - `onSave` catches only IllegalState/IllegalArgument; an unexpected SQLite error would crash the app (the transaction still rolls back).
   - An unknown session id on Save shows the error message instead of returning to Routines (a narrow race).
   - The steppers stay enabled while saving; edits made during a save are ignored.
+
+## M4: History: done 2026-11-28
+- Commits: e1cc3d0
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - A session's History date is its `completedAt` (falling back to `startedAt`), shown in the session's own `zoneId`. The list orders by `completedAt` DESC.
+  - The detail view shows only COMPLETED sessions; any other status, or an unknown id, gets a "not available" message.
+  - Removed (soft-deleted) sets are left out of the detail view and the "X of Y sets" counts.
+  - The M0 placeholder screen was removed now that every route has a real screen.
+- Non-blocking reviewer notes:
+  - The detail top bar title is empty in the "not available" state.
+  - The zone test could also cover two sessions in different zones.
+  - `HistoryItem.date` is only used by tests.
+  - The template's instrumented test is still present (not part of the gate).
