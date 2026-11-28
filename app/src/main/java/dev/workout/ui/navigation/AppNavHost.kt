@@ -9,7 +9,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dev.workout.App
 import dev.workout.AppContainer
-import dev.workout.ui.PlaceholderScreen
+import dev.workout.ui.history.HistoryDestination
+import dev.workout.ui.history.HistoryDetailDestination
+import dev.workout.ui.history.HistoryDetailViewModel
+import dev.workout.ui.history.HistoryViewModel
 import dev.workout.ui.routines.RoutinesDestination
 import dev.workout.ui.routines.RoutinesViewModel
 import dev.workout.ui.session.SessionDestination
@@ -55,10 +58,20 @@ fun AppNavHost() {
             )
         }
         composable<HistoryRoute> {
-            PlaceholderScreen(title = "History")
+            HistoryDestination(
+                viewModel = viewModel(factory = HistoryViewModel.factory(container)),
+                onBack = { navController.popBackStack() },
+                onOpenSession = { id ->
+                    navController.navigate(HistoryDetailRoute(id)) { launchSingleTop = true }
+                },
+            )
         }
         composable<HistoryDetailRoute> { entry ->
-            PlaceholderScreen(title = "Session ${entry.toRoute<HistoryDetailRoute>().sessionId}")
+            val route = entry.toRoute<HistoryDetailRoute>()
+            HistoryDetailDestination(
+                viewModel = viewModel(factory = HistoryDetailViewModel.factory(container, route.sessionId)),
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }
