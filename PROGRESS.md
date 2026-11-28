@@ -34,3 +34,20 @@
   - `Clock.systemDefaultZone()` fixes the zone when the process starts.
   - Seeding is asynchronous, so Routines may be empty for a moment on first launch.
   - The "Finish defaults" test belongs to M3.
+
+## M2: Routines and Session screens: done 2026-11-28
+- Commits: c633f2d
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - Set edits are written as each keystroke parses (reps and weight), so killing the app loses nothing. Writes run one at a time, in order, on the application scope, so leaving the screen can't cancel one.
+  - Stepper taps read the stored set before writing, so quick repeated taps add up.
+  - The "resume or discard" dialog offers "Resume" (open the existing session) or "Discard and start new". Dismissing it changes nothing.
+  - Removing a set needs no confirmation (it's a soft delete).
+  - The Session screen returns to Routines if its session is no longer IN_PROGRESS.
+  - No icon dependency: text glyphs are used for −, +, ✕ and ✓.
+- Non-blocking reviewer notes:
+  - Discard-and-start runs as two repository transactions; an unexpected start failure would leave no session in progress.
+  - Weight saves every partial keystroke and carries it down; the final value is correct, but committing on Done or focus loss would be smoother.
+  - Make sure finishing (M3) doesn't make the Session entry on the back stack fire a second pop.
+  - `write()` silently drops IllegalArgument/IllegalState failures.
+  - `imePadding` may add extra space above the keyboard; check on the device.
