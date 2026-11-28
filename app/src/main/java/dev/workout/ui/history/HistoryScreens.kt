@@ -26,8 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.workout.domain.model.Weight
+
 import dev.workout.ui.Formatters
+import dev.workout.ui.SetText
 
 @Composable
 fun HistoryDestination(
@@ -150,7 +151,7 @@ fun HistoryDetailScreen(state: HistoryDetailUiState, onBack: () -> Unit) {
                                 ) {
                                     Text("${set.setNumber}", modifier = Modifier.width(28.dp))
                                     Text(
-                                        "${set.reps} × ${Weight.format(set.weight)}",
+                                        SetText.didWithTarget(set),
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(

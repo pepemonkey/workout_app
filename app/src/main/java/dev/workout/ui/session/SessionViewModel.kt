@@ -76,7 +76,7 @@ class SessionViewModel(
 
     fun onRepsStep(setId: String, delta: Int) = write {
         val set = currentSet(setId) ?: return@write
-        repository.updateSetReps(setId, (set.reps + delta).coerceAtLeast(0))
+        repository.updateSetReps(setId, ((set.reps ?: set.targetReps) + delta).coerceAtLeast(0))
     }
 
     fun onWeightChange(setId: String, weight: Double) = write {
@@ -85,7 +85,7 @@ class SessionViewModel(
 
     fun onWeightStep(setId: String, steps: Int) = write {
         val set = currentSet(setId) ?: return@write
-        repository.updateSetWeight(setId, Weight.normalize(set.weight + steps * Weight.STEP))
+        repository.updateSetWeight(setId, Weight.normalize((set.weight ?: set.targetWeight) + steps * Weight.STEP))
     }
 
     fun onCheckedChange(setId: String, checked: Boolean) = write {

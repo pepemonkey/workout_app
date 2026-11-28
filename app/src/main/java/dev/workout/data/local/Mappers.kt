@@ -33,6 +33,8 @@ fun SessionSetEntity.toDomain(): SessionSet = SessionSet(
     setNumber = setNumber,
     reps = reps,
     weight = weight,
+    targetReps = targetReps,
+    targetWeight = targetWeight,
     completed = completed,
 )
 

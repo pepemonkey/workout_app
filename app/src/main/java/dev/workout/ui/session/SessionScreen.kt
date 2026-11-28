@@ -52,6 +52,7 @@ import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.Weight
 import dev.workout.ui.components.NumberStepper
+import dev.workout.ui.SetText
 
 @Composable
 fun SessionDestination(
@@ -192,9 +193,9 @@ private fun ExerciseCard(exercise: SessionExercise, actions: SessionActions) {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HeaderText("Set", Modifier.width(28.dp))
-                HeaderText("Reps", Modifier.weight(1f))
-                HeaderText("lb", Modifier.weight(1.2f))
+                HeaderText("Set · target", Modifier.width(SET_COLUMN))
+                HeaderText("Did reps", Modifier.weight(1f))
+                HeaderText("Did lb", Modifier.weight(1.2f))
                 Box(Modifier.width(80.dp))
             }
             exercise.sets.forEach { set -> SetRow(set, actions) }
@@ -220,29 +221,33 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "${set.setNumber}",
-            modifier = Modifier.width(28.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(Modifier.width(SET_COLUMN), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${set.setNumber}", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                SetText.target(set),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         NumberStepper(
-            value = set.reps.toString(),
+            value = set.reps?.toString().orEmpty(),
             keyboardType = KeyboardType.Number,
             parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
             onValue = { actions.onRepsChange(set.id, it) },
             onMinus = { actions.onRepsStep(set.id, -1) },
             onPlus = { actions.onRepsStep(set.id, 1) },
             modifier = Modifier.weight(1f),
+            placeholder = set.targetReps.toString(),
         )
         NumberStepper(
-            value = Weight.formatNumber(set.weight),
+            value = set.weight?.let(Weight::formatNumber).orEmpty(),
             keyboardType = KeyboardType.Decimal,
             parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
             onValue = { actions.onWeightChange(set.id, it) },
             onMinus = { actions.onWeightStep(set.id, -1) },
             onPlus = { actions.onWeightStep(set.id, 1) },
             modifier = Modifier.weight(1.2f),
+            placeholder = Weight.formatNumber(set.targetWeight),
         )
         Checkbox(
             checked = set.completed,
@@ -256,3 +261,5 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
         ) { Text("✕") }
     }
 }
+
+private val SET_COLUMN = 56.dp

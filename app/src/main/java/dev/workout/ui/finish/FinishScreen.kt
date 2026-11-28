@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.domain.model.Weight
+import dev.workout.ui.SetText
 import dev.workout.ui.components.NumberStepper
 
 @Composable
@@ -121,13 +122,6 @@ fun FinishScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "header") {
-                Text(
-                    "Next time",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
             items(state.items, key = { it.exerciseId }) { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -136,6 +130,16 @@ fun FinishScreen(
                             "${item.checkedSets} of ${item.totalSets} sets checked",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "Did: " + item.logged.joinToString(", ") { SetText.did(it) }.ifEmpty { "—" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        Text(
+                            "Next time",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                         LabeledStepper("Sets") {
                             NumberStepper(

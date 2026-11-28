@@ -1,6 +1,8 @@
 package dev.workout.ui.components
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,8 @@ fun <T> NumberStepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown faintly while the field is empty. */
+    placeholder: String? = null,
 ) {
     var text by remember(value) { mutableStateOf(value) }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -64,6 +68,18 @@ fun <T> NumberStepper(
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
                 .padding(top = 7.dp)
                 .onFocusChanged { if (!it.isFocused) text = value },
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    if (text.isEmpty() && placeholder != null) {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    }
+                    inner()
+                }
+            },
         )
         StepButton("+", onPlus)
     }

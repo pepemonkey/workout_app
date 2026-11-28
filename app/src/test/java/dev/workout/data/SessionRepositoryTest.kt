@@ -38,8 +38,10 @@ class SessionRepositoryTest : DatabaseTest() {
         session.exercises.zip(push.exercises).forEach { (sessionExercise, exercise) ->
             assertEquals(exercise.targetSets, sessionExercise.sets.size)
             assertEquals((1..exercise.targetSets).toList(), sessionExercise.sets.map { it.setNumber })
-            assertTrue(sessionExercise.sets.all { it.reps == exercise.targetReps })
-            assertTrue(sessionExercise.sets.all { it.weight == exercise.targetWeight })
+            // Target snapshot from the exercise; nothing logged yet.
+            assertTrue(sessionExercise.sets.all { it.targetReps == exercise.targetReps })
+            assertTrue(sessionExercise.sets.all { it.targetWeight == exercise.targetWeight })
+            assertTrue(sessionExercise.sets.all { it.reps == null && it.weight == null })
             assertTrue(sessionExercise.sets.none { it.completed })
         }
         // Rows actually stored, not just returned.
@@ -75,9 +77,12 @@ class SessionRepositoryTest : DatabaseTest() {
         sessionRepository.updateSetWeight(sets[1].id, 145.0)
 
         val after = sessionRepository.getSession(session.id)!!
-        assertEquals(listOf(135.0, 145.0, 135.0, 145.0), after.exercises[0].sets.map { it.weight })
+        // Set 1 is above the edit, set 3 is checked (filled from its target): neither changes.
+        assertEquals(listOf(null, 145.0, 135.0, 145.0), after.exercises[0].sets.map { it.weight })
+        // Targets are never touched by logging.
+        assertTrue(after.exercises[0].sets.all { it.targetWeight == 135.0 })
         // Other exercises untouched.
-        assertEquals(85.0, after.exercises[1].sets[0].weight, 0.0)
+        assertNull(after.exercises[1].sets[0].weight)
     }
 
     @Test
@@ -85,7 +90,7 @@ class SessionRepositoryTest : DatabaseTest() {
         val session = sessionRepository.startSession(push().id)
         val set = session.exercises[0].sets[0]
         sessionRepository.updateSetWeight(set.id, 137.3)
-        assertEquals(137.5, sessionRepository.getSession(session.id)!!.exercises[0].sets[0].weight, 0.0)
+        assertEquals(137.5, sessionRepository.getSession(session.id)!!.exercises[0].sets[0].weight!!, 0.0)
     }
 
     @Test
@@ -97,9 +102,11 @@ class SessionRepositoryTest : DatabaseTest() {
         sessionRepository.setSetCompleted(set.id, true)
 
         val after = sessionRepository.getSession(session.id)!!.exercises[0]
+        // Entered reps are kept; the missing weight is filled from the target.
         assertEquals(6, after.sets[0].reps)
+        assertEquals(135.0, after.sets[0].weight)
         assertTrue(after.sets[0].completed)
-        assertEquals(8, after.sets[1].reps)
+        assertNull(after.sets[1].reps)
         assertFalse(after.isDone)
 
         after.sets.drop(1).forEach { sessionRepository.setSetCompleted(it.id, true) }
@@ -107,7 +114,39 @@ class SessionRepositoryTest : DatabaseTest() {
     }
 
     @Test
-    fun addSetCopiesLastSetValues() = runTest {
+    fun checkingAnEmptySetFillsItFromTheTarget() = runTest {
+        val session = sessionRepository.startSession(push().id)
+        val set = session.exercises[0].sets[0]
+
+        sessionRepository.setSetCompleted(set.id, true)
+
+        val checked = sessionRepository.getSession(session.id)!!.exercises[0].sets[0]
+        assertEquals(8, checked.reps)
+        assertEquals(135.0, checked.weight)
+        assertTrue(checked.completed)
+    }
+
+    @Test
+    fun checkingAFilledSetKeepsItsValuesAndUncheckingKeepsThem() = runTest {
+        val session = sessionRepository.startSession(push().id)
+        val set = session.exercises[0].sets[0]
+        sessionRepository.updateSetReps(set.id, 5)
+        sessionRepository.updateSetWeight(set.id, 150.0)
+
+        sessionRepository.setSetCompleted(set.id, true)
+        var stored = sessionRepository.getSession(session.id)!!.exercises[0].sets[0]
+        assertEquals(5, stored.reps)
+        assertEquals(150.0, stored.weight)
+
+        sessionRepository.setSetCompleted(set.id, false)
+        stored = sessionRepository.getSession(session.id)!!.exercises[0].sets[0]
+        assertFalse(stored.completed)
+        assertEquals(5, stored.reps)
+        assertEquals(150.0, stored.weight)
+    }
+
+    @Test
+    fun addSetCopiesLastSetTargetAndLeavesItUnlogged() = runTest {
         val session = sessionRepository.startSession(push().id)
         val bench = session.exercises[0]
         sessionRepository.updateSetReps(bench.sets[2].id, 5)
@@ -120,9 +159,48 @@ class SessionRepositoryTest : DatabaseTest() {
         assertEquals(4, sets.size)
         val added = sets.last()
         assertEquals(4, added.setNumber)
-        assertEquals(5, added.reps)
-        assertEquals(155.0, added.weight, 0.0)
+        assertEquals(8, added.targetReps)
+        assertEquals(135.0, added.targetWeight, 0.0)
+        assertNull(added.reps)
+        assertNull(added.weight)
         assertFalse(added.completed)
+    }
+
+    @Test
+    fun addSetAfterRemovingEverySetUsesExerciseTargets() = runTest {
+        val push = push()
+        val session = sessionRepository.startSession(push.id)
+        val bench = session.exercises[0]
+        bench.sets.forEach { sessionRepository.removeSet(it.id) }
+
+        sessionRepository.addSet(bench.id)
+
+        val added = sessionRepository.getSession(session.id)!!.exercises[0].sets.single()
+        assertEquals(1, added.setNumber)
+        assertEquals(push.exercises[0].targetReps, added.targetReps)
+        assertEquals(push.exercises[0].targetWeight, added.targetWeight, 0.0)
+        assertNull(added.reps)
+    }
+
+    @Test
+    fun finishWritesOnlyTargetsThatChanged() = runTest {
+        val push = push()
+        val session = sessionRepository.startSession(push.id)
+        val (bench, ohp) = push.exercises
+        clock.advanceMillis(5_000)
+
+        sessionRepository.finishSession(
+            session.id,
+            listOf(
+                NextTarget(bench.id, bench.targetSets, bench.targetReps, bench.targetWeight), // unchanged
+                NextTarget(ohp.id, ohp.targetSets, ohp.targetReps, 90.0),
+            ),
+            notes = null,
+        )
+
+        assertTrue(db.rawRow("exercise", bench.id).updatedAt < clock.millis())
+        assertEquals(clock.millis(), db.rawRow("exercise", ohp.id).updatedAt)
+        assertEquals(90.0, routineRepository.getRoutine(push.id)!!.exercises[1].targetWeight, 0.0)
     }
 
     @Test

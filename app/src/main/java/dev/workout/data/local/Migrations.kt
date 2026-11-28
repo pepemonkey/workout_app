@@ -1,0 +1,39 @@
+package dev.workout.data.local
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * v1 → v2: session_set gets a per-set target snapshot (targetReps, targetWeight), and reps/weight
+ * become nullable "what was actually done" values.
+ *
+ * In v1 the reps/weight columns held the prefilled target, edited to what was done, so existing rows
+ * copy them into both the target and the logged values. Changing nullability needs a table rebuild.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `session_set_new` (" +
+                "`id` TEXT NOT NULL, `sessionExerciseId` TEXT NOT NULL, `setNumber` INTEGER NOT NULL, " +
+                "`reps` INTEGER, `weight` REAL, `targetReps` INTEGER NOT NULL, `targetWeight` REAL NOT NULL, " +
+                "`completed` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`sessionExerciseId`) REFERENCES `session_exercise`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        )
+        db.execSQL(
+            "INSERT INTO `session_set_new` (`id`, `sessionExerciseId`, `setNumber`, `reps`, `weight`, " +
+                "`targetReps`, `targetWeight`, `completed`, `createdAt`, `updatedAt`, `deletedAt`) " +
+                "SELECT `id`, `sessionExerciseId`, `setNumber`, `reps`, `weight`, `reps`, `weight`, " +
+                "`completed`, `createdAt`, `updatedAt`, `deletedAt` FROM `session_set`",
+        )
+        db.execSQL("DROP TABLE `session_set`")
+        db.execSQL("ALTER TABLE `session_set_new` RENAME TO `session_set`")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_session_set_sessionExerciseId` " +
+                "ON `session_set` (`sessionExerciseId`)",
+        )
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)

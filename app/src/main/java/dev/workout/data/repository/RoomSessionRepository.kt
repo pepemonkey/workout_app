@@ -98,8 +98,10 @@ class RoomSessionRepository(
                             id = newId(),
                             sessionExerciseId = sessionExercise.id,
                             setNumber = setNumber,
-                            reps = exercise.targetReps,
-                            weight = exercise.targetWeight,
+                            reps = null,
+                            weight = null,
+                            targetReps = exercise.targetReps,
+                            targetWeight = exercise.targetWeight,
                             completed = false,
                             createdAt = now,
                             updatedAt = now,
@@ -140,7 +142,18 @@ class RoomSessionRepository(
         db.withTransaction {
             val set = editableSet(setId)
             if (set.completed == completed) return@withTransaction
-            dao.updateSets(listOf(set.copy(completed = completed, updatedAt = clock.millis())))
+            // Checking a set that wasn't logged means "did as planned": fill it from the target.
+            // Values already entered are never overwritten.
+            val updated = if (completed) {
+                set.copy(
+                    completed = true,
+                    reps = set.reps ?: set.targetReps,
+                    weight = set.weight ?: set.targetWeight,
+                )
+            } else {
+                set.copy(completed = false)
+            }
+            dao.updateSets(listOf(updated.copy(updatedAt = clock.millis())))
         }
     }
 
@@ -152,8 +165,9 @@ class RoomSessionRepository(
             inProgressSession(sessionExercise.sessionId)
             val existing = dao.getSetsForSessionExercise(sessionExerciseId)
             val last = existing.lastOrNull()
-            val (reps, weight) = if (last != null) {
-                last.reps to last.weight
+            // The new set copies the last set's target; nothing is logged yet.
+            val (targetReps, targetWeight) = if (last != null) {
+                last.targetReps to last.targetWeight
             } else {
                 // Every set was removed: fall back to the exercise's current targets.
                 val exercise = routineDao.getExercise(sessionExercise.exerciseId)
@@ -166,8 +180,10 @@ class RoomSessionRepository(
                         id = newId(),
                         sessionExerciseId = sessionExerciseId,
                         setNumber = (last?.setNumber ?: 0) + 1,
-                        reps = reps,
-                        weight = weight,
+                        reps = null,
+                        weight = null,
+                        targetReps = targetReps,
+                        targetWeight = targetWeight,
                         completed = false,
                         createdAt = now,
                         updatedAt = now,
@@ -228,14 +244,13 @@ class RoomSessionRepository(
                 require(exercise.routineId == session.routineId) {
                     "Exercise ${target.exerciseId} is not in this session's routine"
                 }
-                routineDao.updateExercise(
-                    exercise.copy(
-                        targetSets = target.sets,
-                        targetReps = target.reps,
-                        targetWeight = Weight.normalize(target.weight),
-                        updatedAt = now,
-                    ),
+                val updated = exercise.copy(
+                    targetSets = target.sets,
+                    targetReps = target.reps,
+                    targetWeight = Weight.normalize(target.weight),
                 )
+                // Only targets that actually changed are written.
+                if (updated != exercise) routineDao.updateExercise(updated.copy(updatedAt = now))
             }
         }
     }

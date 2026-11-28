@@ -1,0 +1,139 @@
+package dev.workout.data
+
+import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import dev.workout.data.local.ALL_MIGRATIONS
+import dev.workout.data.local.AppDatabase
+import dev.workout.domain.model.SessionStatus
+import dev.workout.testing.rawRow
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/**
+ * Builds a real v1 database from the exported v1 schema, fills it with data, then opens it with the
+ * current Room database and its migrations. Room validates the migrated schema against the entities
+ * on open, so a migration that doesn't match the v2 schema fails here.
+ */
+@RunWith(RobolectricTestRunner::class)
+class MigrationTest {
+
+    private val context = RuntimeEnvironment.getApplication()
+    private val dbName = "migration-test.db"
+
+    @Before
+    fun cleanUp() {
+        context.deleteDatabase(dbName)
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun migrate1To2KeepsLoggedValuesAndCopiesThemIntoTargets() = runTest {
+        createV1Database { db ->
+            db.execSQL("INSERT INTO routine VALUES ('r1', 'Push', 0, 100, 100, NULL)")
+            db.execSQL("INSERT INTO exercise VALUES ('e1', 'r1', 'Bench press', 0, 3, 8, 135.0, 100, 100, NULL)")
+            db.execSQL(
+                "INSERT INTO session VALUES ('s1', 'r1', 'Push', 'COMPLETED', 1000, 2000, " +
+                    "'America/Chicago', 'note', 1000, 2000, NULL)",
+            )
+            db.execSQL("INSERT INTO session_exercise VALUES ('se1', 's1', 'e1', 'Bench press', 0, 1000, 1000, NULL)")
+            // (id, sessionExerciseId, setNumber, reps, weight, completed, createdAt, updatedAt, deletedAt)
+            db.execSQL("INSERT INTO session_set VALUES ('set1', 'se1', 1, 8, 135.0, 1, 1000, 1500, NULL)")
+            db.execSQL("INSERT INTO session_set VALUES ('set2', 'se1', 2, 6, 140.0, 0, 1000, 1600, NULL)")
+            db.execSQL("INSERT INTO session_set VALUES ('set3', 'se1', 3, 8, 135.0, 0, 1000, 1700, 1700)")
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val set1 = db.rawRow("session_set", "set1")
+            assertEquals(8L, set1["reps"])
+            assertEquals(135.0, set1["weight"])
+            assertEquals(8L, set1["targetReps"])
+            assertEquals(135.0, set1["targetWeight"])
+            assertEquals(1L, set1["completed"])
+            assertEquals(1500L, set1.updatedAt)
+
+            val set2 = db.rawRow("session_set", "set2")
+            assertEquals(6L, set2["reps"])
+            assertEquals(140.0, set2["weight"])
+            assertEquals(6L, set2["targetReps"])
+            assertEquals(140.0, set2["targetWeight"])
+
+            // Soft-deleted rows are migrated as they were, still soft-deleted.
+            assertEquals(1700L, db.rawRow("session_set", "set3").deletedAt)
+
+            // Everything reads back through the repository layer's DAOs.
+            val session = db.sessionDao().getSession("s1")!!
+            assertEquals(SessionStatus.COMPLETED.name, session.status)
+            assertEquals("note", session.notes)
+            assertEquals(listOf("set1", "set2"), db.sessionDao().getSetsForSession("s1").map { it.id })
+            val summary = db.sessionDao().observeCompletedSessionSummaries().first().single()
+            assertEquals(1, summary.completedSets)
+            assertEquals(2, summary.totalSets)
+            assertEquals(135.0, db.routineDao().getExercise("e1")!!.targetWeight, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
+    /** Creates the database exactly as schema v1 describes it, then runs [fill]. */
+    private fun createV1Database(fill: (SupportSQLiteDatabase) -> Unit) {
+        val schema = Json.parseToJsonElement(schemaFile(1).readText()).jsonObject["database"]!!.jsonObject
+        val statements = buildList {
+            schema["entities"]!!.jsonArray.forEach { entity ->
+                entity as JsonObject
+                val table = entity["tableName"]!!.jsonPrimitive.content
+                add(entity["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+                entity["indices"]?.jsonArray?.forEach { index ->
+                    add(index.jsonObject["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", table))
+                }
+            }
+            schema["setupQueries"]!!.jsonArray.forEach { add(it.jsonPrimitive.content) }
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            statements.forEach(db::execSQL)
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+                            Unit
+                    },
+                )
+                .build(),
+        )
+        helper.writableDatabase.use(fill)
+        helper.close()
+    }
+
+    private fun schemaFile(version: Int): File {
+        // Gradle runs unit tests from the module directory.
+        val file = File("schemas/dev.workout.data.local.AppDatabase/$version.json")
+        check(file.exists()) { "Missing exported schema ${file.absolutePath}" }
+        return file
+    }
+}

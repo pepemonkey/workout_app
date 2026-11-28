@@ -113,7 +113,9 @@ class HistoryViewModelTest : DatabaseTest() {
             val sets = state.exercises[0].sets
             assertEquals(2, sets.size) // the removed set isn't shown
             assertEquals(6, sets[0].reps)
-            assertEquals(140.0, sets[0].weight, 0.0)
+            assertEquals(140.0, sets[0].weight!!, 0.0)
+            assertEquals(135.0, sets[0].targetWeight, 0.0)
+            assertEquals(null, sets[1].reps)
             assertTrue(sets[0].completed)
             assertFalse(sets[1].completed)
             assertEquals(1, state.completedSets)

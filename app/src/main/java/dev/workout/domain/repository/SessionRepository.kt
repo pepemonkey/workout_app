@@ -28,9 +28,10 @@ interface SessionRepository {
     /** Sets the weight and carries it down to the later unchecked sets of the same exercise. */
     suspend fun updateSetWeight(setId: String, weight: Double)
 
+    /** Checking a set with no logged values fills them from its target; entered values are kept. */
     suspend fun setSetCompleted(setId: String, completed: Boolean)
 
-    /** Adds an unchecked set that copies the last set's reps and weight. */
+    /** Adds an unchecked, unlogged set that copies the last set's target. */
     suspend fun addSet(sessionExerciseId: String)
 
     /** Soft-deletes the set and renumbers the remaining sets of that exercise. */

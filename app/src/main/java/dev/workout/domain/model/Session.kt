@@ -36,8 +36,13 @@ data class SessionSet(
     val id: String,
     val sessionExerciseId: String,
     val setNumber: Int,
-    val reps: Int,
-    val weight: Double,
+    /** What was actually done; null = not logged yet. */
+    val reps: Int?,
+    /** What was actually done, in pounds; null = not logged yet. */
+    val weight: Double?,
+    /** The plan for this set. */
+    val targetReps: Int,
+    val targetWeight: Double,
     val completed: Boolean,
 )
 

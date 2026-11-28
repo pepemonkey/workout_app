@@ -36,8 +36,9 @@ class SessionViewModelTest : DatabaseTest() {
             assertEquals("Push", state.routineName)
             assertEquals(session.exercises, state.exercises)
             assertEquals(listOf(3, 3, 3, 3, 3), state.exercises.map { it.sets.size })
-            assertEquals(135.0, state.exercises[0].sets[0].weight, 0.0)
-            assertEquals(8, state.exercises[0].sets[0].reps)
+            assertEquals(135.0, state.exercises[0].sets[0].targetWeight, 0.0)
+            assertEquals(8, state.exercises[0].sets[0].targetReps)
+            assertTrue(state.exercises.flatMap { it.sets }.all { it.reps == null && it.weight == null })
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -54,12 +55,12 @@ class SessionViewModelTest : DatabaseTest() {
             vm.onWeightChange(sets[1].id, 145.0)
             val state = awaitUntil { it.exercises[0].sets[1].weight == 145.0 }
             // Carried down to the later unchecked set, not up.
-            assertEquals(listOf(135.0, 145.0, 145.0), state.exercises[0].sets.map { it.weight })
+            assertEquals(listOf(null, 145.0, 145.0), state.exercises[0].sets.map { it.weight })
             cancelAndIgnoreRemainingEvents()
         }
         val stored = sessionRepository.getSession(session.id)!!.exercises[0].sets
         assertEquals(6, stored[0].reps)
-        assertEquals(listOf(135.0, 145.0, 145.0), stored.map { it.weight })
+        assertEquals(listOf(null, 145.0, 145.0), stored.map { it.weight })
     }
 
     @Test
@@ -80,6 +81,26 @@ class SessionViewModelTest : DatabaseTest() {
 
             vm.onWeightStep(set.id, -1)
             awaitUntil { it.exercises[0].sets[0].weight == 140.0 }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun checkingAnUnloggedSetFillsItFromTheTargetButKeepsEnteredValues() = runTest {
+        val (session, vm) = setUp()
+        val sets = session.exercises[0].sets
+        vm.uiState.test {
+            awaitUntil { !it.loading }
+            vm.onCheckedChange(sets[0].id, true)
+            val filled = awaitUntil { it.exercises[0].sets[0].completed }.exercises[0].sets[0]
+            assertEquals(8, filled.reps)
+            assertEquals(135.0, filled.weight)
+
+            vm.onRepsChange(sets[1].id, 6)
+            vm.onCheckedChange(sets[1].id, true)
+            val kept = awaitUntil { it.exercises[0].sets[1].completed }.exercises[0].sets[1]
+            assertEquals(6, kept.reps)
+            assertEquals(135.0, kept.weight) // only the missing value was filled
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -113,8 +134,9 @@ class SessionViewModelTest : DatabaseTest() {
             vm.onRepsChange(bench.sets[2].id, 5)
             vm.onAddSet(bench.id)
             val added = awaitUntil { it.exercises[0].sets.size == 4 }
-            assertEquals(5, added.exercises[0].sets[3].reps)
-            assertEquals(135.0, added.exercises[0].sets[3].weight, 0.0)
+            assertEquals(8, added.exercises[0].sets[3].targetReps)
+            assertEquals(null, added.exercises[0].sets[3].reps)
+            assertEquals(135.0, added.exercises[0].sets[3].targetWeight, 0.0)
 
             vm.onRemoveSet(bench.sets[0].id)
             val removed = awaitUntil { it.exercises[0].sets.size == 3 }

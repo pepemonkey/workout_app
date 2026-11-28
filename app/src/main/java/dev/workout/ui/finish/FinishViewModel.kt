@@ -9,7 +9,7 @@ import dev.workout.AppContainer
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.SessionStatus
 import dev.workout.domain.model.Weight
-import dev.workout.domain.model.defaultNextTarget
+import dev.workout.domain.model.SessionSet
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionRepository
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +28,8 @@ data class FinishItem(
     val name: String,
     val checkedSets: Int,
     val totalSets: Int,
+    /** What was logged, in set order, shown read-only. */
+    val logged: List<SessionSet>,
     val sets: Int,
     val reps: Int,
     val weight: Double,
@@ -47,7 +49,7 @@ data class FinishUiState(
 )
 
 /**
- * The "Next time" values are computed once when the screen opens and edited locally; nothing is
+ * The "Next time" values start at the exercise's current targets and are edited locally; nothing is
  * written to the targets until Save. Notes are saved to the session as they're typed, so going back
  * to the Session screen (or killing the app) keeps them.
  */
@@ -78,15 +80,16 @@ class FinishViewModel(
         val items = session.exercises.mapNotNull { sessionExercise ->
             // An exercise removed from the routine since the session started has no targets to update.
             val current = exercises[sessionExercise.exerciseId] ?: return@mapNotNull null
-            val next = defaultNextTarget(sessionExercise, current)
             FinishItem(
                 exerciseId = current.id,
                 name = sessionExercise.exerciseName,
                 checkedSets = sessionExercise.sets.count { it.completed },
                 totalSets = sessionExercise.sets.size,
-                sets = next.sets,
-                reps = next.reps,
-                weight = next.weight,
+                logged = sessionExercise.sets,
+                // "Next time" starts at the current targets, whatever was logged.
+                sets = current.targetSets,
+                reps = current.targetReps,
+                weight = current.targetWeight,
             )
         }
         _uiState.update {

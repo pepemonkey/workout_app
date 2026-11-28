@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         SessionExerciseEntity::class,
         SessionSetEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +25,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         /** No destructive migration fallback: any schema change needs a written migration. */
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                .addMigrations(*ALL_MIGRATIONS)
+                .build()
     }
 }
