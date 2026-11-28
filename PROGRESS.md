@@ -113,3 +113,16 @@ Spec: SPEC-v0.1.md (owner-approved addendum).
   - Only the first validation problem is shown at a time.
   - No test covers a NaN weight.
   - Check on the device that tapping "Edit" doesn't also trigger the card's ripple.
+
+## M7: Last completed: done 2026-11-28
+Spec: SPEC-v0.2.md (owner request in chat, 2026-11-28).
+- Commits: 2d96a67
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - "Last done" compares calendar dates in the injected Clock's zone (the device's), not each session's own zone.
+  - The label is computed in the ViewModel whenever the routines, sessions or in-progress state change.
+- Non-blocking reviewer notes:
+  - If the Routines screen stays open past midnight, "today"/"yesterday" go stale until something else updates.
+  - The older-date label test builds its expected value with `Formatters.date` (locale-dependent) instead of a literal.
+  - The query test's discarded/in-progress cases are also excluded by `completedAt IS NOT NULL`, so they don't pin the status filter.
+  - Soft-deleted routines still appear in the last-completed map (harmless; the ViewModel only looks up live routines).
