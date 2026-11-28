@@ -1,0 +1,260 @@
+package dev.workout.data.repository
+
+import androidx.room.withTransaction
+import dev.workout.data.local.AppDatabase
+import dev.workout.data.local.SessionEntity
+import dev.workout.data.local.SessionExerciseEntity
+import dev.workout.data.local.SessionSetEntity
+import dev.workout.data.local.toDomain
+import dev.workout.domain.model.NextTarget
+import dev.workout.domain.model.Session
+import dev.workout.domain.model.SessionStatus
+import dev.workout.domain.model.SessionSummary
+import dev.workout.domain.model.Weight
+import dev.workout.domain.repository.SessionAlreadyInProgressException
+import dev.workout.domain.repository.SessionRepository
+import java.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/**
+ * Room-backed sessions. Every write sets updatedAt from [clock]; removals are soft deletes.
+ * Time is stored as UTC epoch ms; the session's zone comes from the clock's zone.
+ */
+class RoomSessionRepository(
+    private val db: AppDatabase,
+    private val clock: Clock,
+    private val newId: () -> String = ::randomId,
+) : SessionRepository {
+
+    private val dao = db.sessionDao()
+    private val routineDao = db.routineDao()
+
+    override fun observeInProgressSession(): Flow<Session?> =
+        dao.observeInProgressSession()
+            .map { it?.id }
+            .distinctUntilChanged()
+            .flatMapLatestSession()
+
+    override fun observeSession(id: String): Flow<Session?> = flowOf(id).flatMapLatestSession()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun Flow<String?>.flatMapLatestSession(): Flow<Session?> = flatMapLatest { id ->
+        if (id == null) {
+            flowOf(null)
+        } else {
+            combine(
+                dao.observeSession(id),
+                dao.observeSessionExercises(id),
+                dao.observeSetsForSession(id),
+            ) { session, exercises, sets -> session?.toDomain(exercises, sets) }
+        }
+    }.distinctUntilChanged()
+
+    override suspend fun getSession(id: String): Session? = db.withTransaction {
+        dao.getSession(id)?.toDomain(dao.getSessionExercises(id), dao.getSetsForSession(id))
+    }
+
+    override suspend fun startSession(routineId: String): Session {
+        val sessionId = db.withTransaction {
+            dao.getInProgressSession()?.let { throw SessionAlreadyInProgressException(it.id) }
+            val routine = requireNotNull(routineDao.getRoutine(routineId)) { "Unknown routine $routineId" }
+            val exercises = routineDao.getExercisesForRoutine(routineId)
+            val now = clock.millis()
+            val session = SessionEntity(
+                id = newId(),
+                routineId = routine.id,
+                routineName = routine.name,
+                status = SessionStatus.IN_PROGRESS.name,
+                startedAt = now,
+                completedAt = null,
+                zoneId = clock.zone.id,
+                notes = null,
+                createdAt = now,
+                updatedAt = now,
+            )
+            dao.insertSession(session)
+            val sessionExercises = exercises.map { exercise ->
+                SessionExerciseEntity(
+                    id = newId(),
+                    sessionId = session.id,
+                    exerciseId = exercise.id,
+                    exerciseName = exercise.name,
+                    sortOrder = exercise.sortOrder,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            }
+            dao.insertSessionExercises(sessionExercises)
+            dao.insertSets(
+                exercises.zip(sessionExercises).flatMap { (exercise, sessionExercise) ->
+                    (1..exercise.targetSets).map { setNumber ->
+                        SessionSetEntity(
+                            id = newId(),
+                            sessionExerciseId = sessionExercise.id,
+                            setNumber = setNumber,
+                            reps = exercise.targetReps,
+                            weight = exercise.targetWeight,
+                            completed = false,
+                            createdAt = now,
+                            updatedAt = now,
+                        )
+                    }
+                },
+            )
+            session.id
+        }
+        return checkNotNull(getSession(sessionId))
+    }
+
+    override suspend fun updateSetReps(setId: String, reps: Int) {
+        require(reps >= 0) { "reps must not be negative" }
+        db.withTransaction {
+            val set = editableSet(setId)
+            if (set.reps == reps) return@withTransaction
+            dao.updateSets(listOf(set.copy(reps = reps, updatedAt = clock.millis())))
+        }
+    }
+
+    override suspend fun updateSetWeight(setId: String, weight: Double) {
+        val normalized = Weight.normalize(weight)
+        db.withTransaction {
+            val set = editableSet(setId)
+            val now = clock.millis()
+            val changed = dao.getSetsForSessionExercise(set.sessionExerciseId)
+                .filter { other ->
+                    other.id == set.id || (other.setNumber > set.setNumber && !other.completed)
+                }
+                .filter { it.weight != normalized }
+                .map { it.copy(weight = normalized, updatedAt = now) }
+            if (changed.isNotEmpty()) dao.updateSets(changed)
+        }
+    }
+
+    override suspend fun setSetCompleted(setId: String, completed: Boolean) {
+        db.withTransaction {
+            val set = editableSet(setId)
+            if (set.completed == completed) return@withTransaction
+            dao.updateSets(listOf(set.copy(completed = completed, updatedAt = clock.millis())))
+        }
+    }
+
+    override suspend fun addSet(sessionExerciseId: String) {
+        db.withTransaction {
+            val sessionExercise = requireNotNull(dao.getSessionExercise(sessionExerciseId)) {
+                "Unknown session exercise $sessionExerciseId"
+            }
+            inProgressSession(sessionExercise.sessionId)
+            val existing = dao.getSetsForSessionExercise(sessionExerciseId)
+            val last = existing.lastOrNull()
+            val (reps, weight) = if (last != null) {
+                last.reps to last.weight
+            } else {
+                // Every set was removed: fall back to the exercise's current targets.
+                val exercise = routineDao.getExercise(sessionExercise.exerciseId)
+                (exercise?.targetReps ?: 0) to (exercise?.targetWeight ?: 0.0)
+            }
+            val now = clock.millis()
+            dao.insertSets(
+                listOf(
+                    SessionSetEntity(
+                        id = newId(),
+                        sessionExerciseId = sessionExerciseId,
+                        setNumber = (last?.setNumber ?: 0) + 1,
+                        reps = reps,
+                        weight = weight,
+                        completed = false,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                ),
+            )
+        }
+    }
+
+    override suspend fun removeSet(setId: String) {
+        db.withTransaction {
+            val set = editableSet(setId)
+            val now = clock.millis()
+            val remaining = dao.getSetsForSessionExercise(set.sessionExerciseId).filter { it.id != set.id }
+            val renumbered = remaining.mapIndexedNotNull { index, other ->
+                val number = index + 1
+                if (other.setNumber == number) null else other.copy(setNumber = number, updatedAt = now)
+            }
+            dao.updateSets(listOf(set.copy(deletedAt = now, updatedAt = now)) + renumbered)
+        }
+    }
+
+    override suspend fun updateNotes(sessionId: String, notes: String?) {
+        db.withTransaction {
+            val session = inProgressSession(sessionId)
+            val cleaned = notes?.takeIf { it.isNotBlank() }
+            if (session.notes == cleaned) return@withTransaction
+            dao.updateSession(session.copy(notes = cleaned, updatedAt = clock.millis()))
+        }
+    }
+
+    override suspend fun discardSession(sessionId: String) {
+        db.withTransaction {
+            val session = inProgressSession(sessionId)
+            dao.updateSession(
+                session.copy(status = SessionStatus.DISCARDED.name, updatedAt = clock.millis()),
+            )
+        }
+    }
+
+    override suspend fun finishSession(sessionId: String, nextTargets: List<NextTarget>, notes: String?) {
+        db.withTransaction {
+            val session = inProgressSession(sessionId)
+            val now = clock.millis()
+            dao.updateSession(
+                session.copy(
+                    status = SessionStatus.COMPLETED.name,
+                    completedAt = now,
+                    notes = notes?.takeIf { it.isNotBlank() },
+                    updatedAt = now,
+                ),
+            )
+            nextTargets.forEach { target ->
+                require(target.sets >= 0 && target.reps >= 0) { "Targets must not be negative" }
+                val exercise = requireNotNull(routineDao.getExercise(target.exerciseId)) {
+                    "Unknown exercise ${target.exerciseId}"
+                }
+                routineDao.updateExercise(
+                    exercise.copy(
+                        targetSets = target.sets,
+                        targetReps = target.reps,
+                        targetWeight = Weight.normalize(target.weight),
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+    }
+
+    override fun observeCompletedSessions(): Flow<List<SessionSummary>> =
+        dao.observeCompletedSessionSummaries().map { rows -> rows.map { it.toDomain() } }
+
+    /** A live set whose session is IN_PROGRESS; finished sessions are read-only. */
+    private suspend fun editableSet(setId: String): SessionSetEntity {
+        val set = requireNotNull(dao.getSet(setId)) { "Unknown set $setId" }
+        val sessionExercise = requireNotNull(dao.getSessionExercise(set.sessionExerciseId)) {
+            "Unknown session exercise ${set.sessionExerciseId}"
+        }
+        inProgressSession(sessionExercise.sessionId)
+        return set
+    }
+
+    private suspend fun inProgressSession(sessionId: String): SessionEntity {
+        val session = requireNotNull(dao.getSession(sessionId)) { "Unknown session $sessionId" }
+        check(session.status == SessionStatus.IN_PROGRESS.name) {
+            "Session $sessionId is ${session.status}, not IN_PROGRESS"
+        }
+        return session
+    }
+}

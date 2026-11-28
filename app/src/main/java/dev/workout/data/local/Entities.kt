@@ -1,0 +1,115 @@
+package dev.workout.data.local
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+// Every table: UUID string id, createdAt/updatedAt (epoch ms UTC), nullable deletedAt for soft delete.
+
+@Entity(tableName = "routine")
+data class RoutineEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val sortOrder: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "exercise",
+    foreignKeys = [
+        ForeignKey(entity = RoutineEntity::class, parentColumns = ["id"], childColumns = ["routineId"]),
+    ],
+    indices = [Index("routineId")],
+)
+data class ExerciseEntity(
+    @PrimaryKey val id: String,
+    val routineId: String,
+    val name: String,
+    val sortOrder: Int,
+    val targetSets: Int,
+    val targetReps: Int,
+    val targetWeight: Double,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "session",
+    foreignKeys = [
+        ForeignKey(entity = RoutineEntity::class, parentColumns = ["id"], childColumns = ["routineId"]),
+    ],
+    indices = [Index("routineId"), Index("status")],
+)
+data class SessionEntity(
+    @PrimaryKey val id: String,
+    val routineId: String,
+    /** Snapshot of the routine name when the session started. */
+    val routineName: String,
+    /** IN_PROGRESS, COMPLETED or DISCARDED. */
+    val status: String,
+    val startedAt: Long,
+    val completedAt: Long?,
+    val zoneId: String,
+    val notes: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "session_exercise",
+    foreignKeys = [
+        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"]),
+        ForeignKey(entity = ExerciseEntity::class, parentColumns = ["id"], childColumns = ["exerciseId"]),
+    ],
+    indices = [Index("sessionId"), Index("exerciseId")],
+)
+data class SessionExerciseEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val exerciseId: String,
+    /** Snapshot of the exercise name when the session started. */
+    val exerciseName: String,
+    val sortOrder: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "session_set",
+    foreignKeys = [
+        ForeignKey(
+            entity = SessionExerciseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionExerciseId"],
+        ),
+    ],
+    indices = [Index("sessionExerciseId")],
+)
+data class SessionSetEntity(
+    @PrimaryKey val id: String,
+    val sessionExerciseId: String,
+    val setNumber: Int,
+    val reps: Int,
+    val weight: Double,
+    val completed: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+/** Result row for the History list query. */
+data class SessionSummaryRow(
+    val id: String,
+    val routineName: String,
+    val startedAt: Long,
+    val completedAt: Long?,
+    val zoneId: String,
+    val completedSets: Int,
+    val totalSets: Int,
+)

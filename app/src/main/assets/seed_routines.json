@@ -1,0 +1,24 @@
+{
+  "routines": [
+    {
+      "name": "Push",
+      "exercises": [
+        { "name": "Bench press", "sets": 3, "reps": 8, "weight": 135 },
+        { "name": "Overhead press", "sets": 3, "reps": 8, "weight": 85 },
+        { "name": "Incline dumbbell press", "sets": 3, "reps": 10, "weight": 50 },
+        { "name": "Lateral raise", "sets": 3, "reps": 12, "weight": 15 },
+        { "name": "Triceps pushdown", "sets": 3, "reps": 12, "weight": 50 }
+      ]
+    },
+    {
+      "name": "Legs",
+      "exercises": [
+        { "name": "Squat", "sets": 3, "reps": 5, "weight": 185 },
+        { "name": "Romanian deadlift", "sets": 3, "reps": 8, "weight": 135 },
+        { "name": "Leg press", "sets": 3, "reps": 10, "weight": 270 },
+        { "name": "Leg curl", "sets": 3, "reps": 12, "weight": 80 },
+        { "name": "Calf raise", "sets": 3, "reps": 15, "weight": 135 }
+      ]
+    }
+  ]
+}

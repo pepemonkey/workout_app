@@ -1,11 +1,36 @@
 package dev.workout
 
 import android.content.Context
+import dev.workout.data.local.AppDatabase
+import dev.workout.data.repository.RoomRoutineRepository
+import dev.workout.data.repository.RoomSessionRepository
+import dev.workout.data.seed.SeedLoader
+import dev.workout.domain.repository.RoutineRepository
+import dev.workout.domain.repository.SessionRepository
 import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency container. Created once in [App]. */
 class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
 
-    val clock: Clock = Clock.systemUTC()
+    /** Instants are stored as UTC epoch ms; the clock's zone is recorded on each session. */
+    val clock: Clock = Clock.systemDefaultZone()
+
+    /** Lives as long as the process; used for work that must not be tied to a screen. */
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val database: AppDatabase by lazy { AppDatabase.build(appContext) }
+
+    val routineRepository: RoutineRepository by lazy { RoomRoutineRepository(database, clock) }
+
+    val sessionRepository: SessionRepository by lazy { RoomSessionRepository(database, clock) }
+
+    val seedLoader: SeedLoader by lazy {
+        SeedLoader(routineRepository) {
+            appContext.assets.open(SeedLoader.ASSET_NAME).bufferedReader().use { it.readText() }
+        }
+    }
 }

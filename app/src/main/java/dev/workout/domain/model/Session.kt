@@ -1,0 +1,61 @@
+package dev.workout.domain.model
+
+import java.time.Instant
+import java.time.ZoneId
+
+enum class SessionStatus { IN_PROGRESS, COMPLETED, DISCARDED }
+
+data class Session(
+    val id: String,
+    val routineId: String,
+    val routineName: String,
+    val status: SessionStatus,
+    val startedAt: Instant,
+    val completedAt: Instant?,
+    val zoneId: ZoneId,
+    val notes: String?,
+    val exercises: List<SessionExercise>,
+) {
+    val totalSets: Int get() = exercises.sumOf { it.sets.size }
+    val completedSets: Int get() = exercises.sumOf { ex -> ex.sets.count { it.completed } }
+}
+
+data class SessionExercise(
+    val id: String,
+    val sessionId: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val sortOrder: Int,
+    val sets: List<SessionSet>,
+) {
+    /** Done when it has sets and every one of them is checked. */
+    val isDone: Boolean get() = sets.isNotEmpty() && sets.all { it.completed }
+}
+
+data class SessionSet(
+    val id: String,
+    val sessionExerciseId: String,
+    val setNumber: Int,
+    val reps: Int,
+    val weight: Double,
+    val completed: Boolean,
+)
+
+/** A row in the History list. */
+data class SessionSummary(
+    val id: String,
+    val routineName: String,
+    val startedAt: Instant,
+    val completedAt: Instant?,
+    val zoneId: ZoneId,
+    val completedSets: Int,
+    val totalSets: Int,
+)
+
+/** The targets to write to an exercise when a session is finished. */
+data class NextTarget(
+    val exerciseId: String,
+    val sets: Int,
+    val reps: Int,
+    val weight: Double,
+)

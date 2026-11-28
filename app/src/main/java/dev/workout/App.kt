@@ -1,6 +1,7 @@
 package dev.workout
 
 import android.app.Application
+import kotlinx.coroutines.launch
 
 class App : Application() {
     lateinit var container: AppContainer
@@ -9,5 +10,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // First launch: load the bundled routines. Skipped if any routine already exists.
+        container.applicationScope.launch { container.seedLoader.seedIfNeeded() }
     }
 }
