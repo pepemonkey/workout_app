@@ -51,3 +51,19 @@
   - Make sure finishing (M3) doesn't make the Session entry on the back stack fire a second pop.
   - `write()` silently drops IllegalArgument/IllegalState failures.
   - `imePadding` may add extra space above the keyboard; check on the device.
+
+## M3: Finish flow: done 2026-11-28
+- Commits: f3d4984
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - "Next time" defaults are a pure domain function (`defaultNextTarget`). "Last checked set" means the checked set with the highest set number.
+  - "Next time" edits stay in the ViewModel until Save. Going back, or process death on Finish, recomputes them from the current sets. Notes are saved to the session as they're typed, so Back keeps them.
+  - The Finish screen keeps "Next time" sets at 1 or more, so the next session never starts empty. The repository accepts 0 or more.
+  - Exercises soft-deleted from the routine after the session started are left out of Finish, since they have no targets to write.
+  - `finishSession` now rejects targets for exercises outside the session's routine (from the M1 review).
+  - Save returns to Routines and removes both Finish and Session from the back stack.
+  - The screen entry composables were renamed to `*Destination` so they don't clash with the route classes.
+- Non-blocking reviewer notes:
+  - `onSave` catches only IllegalState/IllegalArgument; an unexpected SQLite error would crash the app (the transaction still rolls back).
+  - An unknown session id on Save shows the error message instead of returning to Routines (a narrow race).
+  - The steppers stay enabled while saving; edits made during a save are ignored.
