@@ -48,6 +48,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.Weight
@@ -80,6 +82,10 @@ fun SessionDestination(
             onRepsStep = viewModel::onRepsStep,
             onWeightChange = viewModel::onWeightChange,
             onWeightStep = viewModel::onWeightStep,
+            onDurationChange = viewModel::onDurationChange,
+            onDurationStep = viewModel::onDurationStep,
+            onDistanceChange = viewModel::onDistanceChange,
+            onDistanceStep = viewModel::onDistanceStep,
             onCheckedChange = viewModel::onCheckedChange,
             onAddSet = viewModel::onAddSet,
             onRemoveSet = viewModel::onRemoveSet,
@@ -96,6 +102,10 @@ class SessionActions(
     val onRepsStep: (setId: String, delta: Int) -> Unit,
     val onWeightChange: (setId: String, weight: Double) -> Unit,
     val onWeightStep: (setId: String, steps: Int) -> Unit,
+    val onDurationChange: (setId: String, durationSec: Int) -> Unit,
+    val onDurationStep: (setId: String, steps: Int) -> Unit,
+    val onDistanceChange: (setId: String, distance: Double) -> Unit,
+    val onDistanceStep: (setId: String, steps: Int) -> Unit,
     val onCheckedChange: (setId: String, checked: Boolean) -> Unit,
     val onAddSet: (sessionExerciseId: String) -> Unit,
     val onRemoveSet: (setId: String) -> Unit,
@@ -189,17 +199,30 @@ private fun ExerciseCard(exercise: SessionExercise, actions: SessionActions) {
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HeaderText("Set · target", Modifier.width(SET_COLUMN))
-                HeaderText("Did reps", Modifier.weight(1f))
-                HeaderText("Did lb", Modifier.weight(1.2f))
-                Box(Modifier.width(80.dp))
+            if (exercise.kind == ExerciseKind.CARDIO) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HeaderText("Target", Modifier.width(CARDIO_TARGET_COLUMN))
+                    HeaderText("Did time", Modifier.weight(1.2f))
+                    HeaderText("Did mi", Modifier.weight(1f))
+                    Box(Modifier.width(40.dp))
+                }
+                exercise.sets.forEach { set -> CardioRow(set, actions) }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HeaderText("Set · target", Modifier.width(SET_COLUMN))
+                    HeaderText("Did reps", Modifier.weight(1f))
+                    HeaderText("Did lb", Modifier.weight(1.2f))
+                    Box(Modifier.width(80.dp))
+                }
+                exercise.sets.forEach { set -> SetRow(set, actions) }
+                TextButton(onClick = { actions.onAddSet(exercise.id) }) { Text("+ Add set") }
             }
-            exercise.sets.forEach { set -> SetRow(set, actions) }
-            TextButton(onClick = { actions.onAddSet(exercise.id) }) { Text("+ Add set") }
         }
     }
 }
@@ -262,4 +285,47 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
     }
 }
 
+/** The single time-and-distance entry of a cardio exercise. No add or remove. */
+@Composable
+private fun CardioRow(set: SessionSet, actions: SessionActions) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            SetText.target(set, ExerciseKind.CARDIO),
+            modifier = Modifier.width(CARDIO_TARGET_COLUMN),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        NumberStepper(
+            value = set.durationSec?.let(Cardio::formatTimeField).orEmpty(),
+            keyboardType = KeyboardType.Ascii,
+            parse = Cardio::parseTime,
+            onValue = { actions.onDurationChange(set.id, it) },
+            onMinus = { actions.onDurationStep(set.id, -1) },
+            onPlus = { actions.onDurationStep(set.id, 1) },
+            modifier = Modifier.weight(1.2f),
+            placeholder = Cardio.formatTimeField(set.targetDurationSec),
+        )
+        NumberStepper(
+            value = set.distance?.let(Cardio::formatDistance).orEmpty(),
+            keyboardType = KeyboardType.Decimal,
+            parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { actions.onDistanceChange(set.id, it) },
+            onMinus = { actions.onDistanceStep(set.id, -1) },
+            onPlus = { actions.onDistanceStep(set.id, 1) },
+            modifier = Modifier.weight(1f),
+            placeholder = Cardio.formatDistance(set.targetDistance),
+        )
+        Checkbox(
+            checked = set.completed,
+            onCheckedChange = { actions.onCheckedChange(set.id, it) },
+            modifier = Modifier.size(40.dp),
+        )
+    }
+}
+
 private val SET_COLUMN = 56.dp
+private val CARDIO_TARGET_COLUMN = 64.dp

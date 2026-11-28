@@ -27,6 +27,8 @@ data class SessionExercise(
     val exerciseName: String,
     val sortOrder: Int,
     val sets: List<SessionSet>,
+    /** Snapshot of the exercise kind when the session started. */
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
 ) {
     /** Done when it has sets and every one of them is checked. */
     val isDone: Boolean get() = sets.isNotEmpty() && sets.all { it.completed }
@@ -44,6 +46,13 @@ data class SessionSet(
     val targetReps: Int,
     val targetWeight: Double,
     val completed: Boolean,
+    /** Cardio plan for this set (zero for weights sets). */
+    val targetDurationSec: Int = 0,
+    val targetDistance: Double = 0.0,
+    /** Cardio time done, whole seconds; null = not logged yet. */
+    val durationSec: Int? = null,
+    /** Cardio distance done, miles; null = not logged yet. */
+    val distance: Double? = null,
 )
 
 /** A row in the History list. */
@@ -63,4 +72,7 @@ data class NextTarget(
     val sets: Int,
     val reps: Int,
     val weight: Double,
+    /** Cardio targets; null leaves the stored value as it is. */
+    val durationSec: Int? = null,
+    val distance: Double? = null,
 )

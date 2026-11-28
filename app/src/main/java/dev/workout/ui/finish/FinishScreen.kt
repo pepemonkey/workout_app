@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.Weight
 import dev.workout.ui.SetText
 import dev.workout.ui.components.NumberStepper
@@ -65,6 +67,10 @@ fun FinishDestination(
         onRepsStep = viewModel::onRepsStep,
         onWeightChange = viewModel::onWeightChange,
         onWeightStep = viewModel::onWeightStep,
+        onDurationChange = viewModel::onDurationChange,
+        onDurationStep = viewModel::onDurationStep,
+        onDistanceChange = viewModel::onDistanceChange,
+        onDistanceStep = viewModel::onDistanceStep,
         onNotesChange = viewModel::onNotesChange,
         onSave = viewModel::onSave,
     )
@@ -81,6 +87,10 @@ fun FinishScreen(
     onRepsStep: (String, Int) -> Unit,
     onWeightChange: (String, Double) -> Unit,
     onWeightStep: (String, Int) -> Unit,
+    onDurationChange: (String, Int) -> Unit,
+    onDurationStep: (String, Int) -> Unit,
+    onDistanceChange: (String, Double) -> Unit,
+    onDistanceStep: (String, Int) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -127,12 +137,16 @@ fun FinishScreen(
                     Column(Modifier.padding(12.dp)) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${item.checkedSets} of ${item.totalSets} sets checked",
+                            if (item.kind == ExerciseKind.CARDIO) {
+                                if (item.checkedSets > 0) "Checked" else "Not checked"
+                            } else {
+                                "${item.checkedSets} of ${item.totalSets} sets checked"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Did: " + item.logged.joinToString(", ") { SetText.did(it) }.ifEmpty { "—" },
+                            "Did: " + item.logged.joinToString(", ") { SetText.did(it, item.kind) }.ifEmpty { "—" },
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -141,38 +155,42 @@ fun FinishScreen(
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(top = 8.dp),
                         )
-                        LabeledStepper("Sets") {
-                            NumberStepper(
-                                value = item.sets.toString(),
-                                keyboardType = KeyboardType.Number,
-                                parse = { it.toIntOrNull()?.takeIf { n -> n >= FinishViewModel.MIN_SETS } },
-                                onValue = { onSetsChange(item.exerciseId, it) },
-                                onMinus = { onSetsStep(item.exerciseId, -1) },
-                                onPlus = { onSetsStep(item.exerciseId, 1) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        LabeledStepper("Reps") {
-                            NumberStepper(
-                                value = item.reps.toString(),
-                                keyboardType = KeyboardType.Number,
-                                parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
-                                onValue = { onRepsChange(item.exerciseId, it) },
-                                onMinus = { onRepsStep(item.exerciseId, -1) },
-                                onPlus = { onRepsStep(item.exerciseId, 1) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        LabeledStepper("Weight (lb)") {
-                            NumberStepper(
-                                value = Weight.formatNumber(item.weight),
-                                keyboardType = KeyboardType.Decimal,
-                                parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
-                                onValue = { onWeightChange(item.exerciseId, it) },
-                                onMinus = { onWeightStep(item.exerciseId, -1) },
-                                onPlus = { onWeightStep(item.exerciseId, 1) },
-                                modifier = Modifier.weight(1f),
-                            )
+                        if (item.kind == ExerciseKind.CARDIO) {
+                            CardioNextTime(item, onDurationChange, onDurationStep, onDistanceChange, onDistanceStep)
+                        } else {
+                            LabeledStepper("Sets") {
+                                NumberStepper(
+                                    value = item.sets.toString(),
+                                    keyboardType = KeyboardType.Number,
+                                    parse = { it.toIntOrNull()?.takeIf { n -> n >= FinishViewModel.MIN_SETS } },
+                                    onValue = { onSetsChange(item.exerciseId, it) },
+                                    onMinus = { onSetsStep(item.exerciseId, -1) },
+                                    onPlus = { onSetsStep(item.exerciseId, 1) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            LabeledStepper("Reps") {
+                                NumberStepper(
+                                    value = item.reps.toString(),
+                                    keyboardType = KeyboardType.Number,
+                                    parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+                                    onValue = { onRepsChange(item.exerciseId, it) },
+                                    onMinus = { onRepsStep(item.exerciseId, -1) },
+                                    onPlus = { onRepsStep(item.exerciseId, 1) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            LabeledStepper("Weight (lb)") {
+                                NumberStepper(
+                                    value = Weight.formatNumber(item.weight),
+                                    keyboardType = KeyboardType.Decimal,
+                                    parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+                                    onValue = { onWeightChange(item.exerciseId, it) },
+                                    onMinus = { onWeightStep(item.exerciseId, -1) },
+                                    onPlus = { onWeightStep(item.exerciseId, 1) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -198,5 +216,37 @@ private fun LabeledStepper(label: String, content: @Composable androidx.compose.
     ) {
         Text(label, modifier = Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium)
         content()
+    }
+}
+
+@Composable
+private fun CardioNextTime(
+    item: FinishItem,
+    onDurationChange: (String, Int) -> Unit,
+    onDurationStep: (String, Int) -> Unit,
+    onDistanceChange: (String, Double) -> Unit,
+    onDistanceStep: (String, Int) -> Unit,
+) {
+    LabeledStepper("Time (min)") {
+        NumberStepper(
+            value = Cardio.formatTimeField(item.durationSec),
+            keyboardType = KeyboardType.Ascii,
+            parse = Cardio::parseTime,
+            onValue = { onDurationChange(item.exerciseId, it) },
+            onMinus = { onDurationStep(item.exerciseId, -1) },
+            onPlus = { onDurationStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    LabeledStepper("Distance (mi)") {
+        NumberStepper(
+            value = Cardio.formatDistance(item.distance),
+            keyboardType = KeyboardType.Decimal,
+            parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { onDistanceChange(item.exerciseId, it) },
+            onMinus = { onDistanceStep(item.exerciseId, -1) },
+            onPlus = { onDistanceStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }

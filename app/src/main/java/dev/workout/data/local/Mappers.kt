@@ -1,6 +1,7 @@
 package dev.workout.data.local
 
 import dev.workout.domain.model.Exercise
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.Routine
 import dev.workout.domain.model.Session
 import dev.workout.domain.model.SessionExercise
@@ -18,6 +19,9 @@ fun ExerciseEntity.toDomain(): Exercise = Exercise(
     targetSets = targetSets,
     targetReps = targetReps,
     targetWeight = targetWeight,
+    kind = ExerciseKind.valueOf(kind),
+    targetDurationSec = targetDurationSec,
+    targetDistance = targetDistance,
 )
 
 fun RoutineEntity.toDomain(exercises: List<ExerciseEntity>): Routine = Routine(
@@ -36,6 +40,10 @@ fun SessionSetEntity.toDomain(): SessionSet = SessionSet(
     targetReps = targetReps,
     targetWeight = targetWeight,
     completed = completed,
+    targetDurationSec = targetDurationSec,
+    targetDistance = targetDistance,
+    durationSec = durationSec,
+    distance = distance,
 )
 
 fun SessionExerciseEntity.toDomain(sets: List<SessionSetEntity>): SessionExercise = SessionExercise(
@@ -45,6 +53,7 @@ fun SessionExerciseEntity.toDomain(sets: List<SessionSetEntity>): SessionExercis
     exerciseName = exerciseName,
     sortOrder = sortOrder,
     sets = sets.sortedBy { it.setNumber }.map { it.toDomain() },
+    kind = ExerciseKind.valueOf(kind),
 )
 
 /** Builds a full session. [sets] may hold the sets of every exercise in the session. */

@@ -151,7 +151,7 @@ fun HistoryDetailScreen(state: HistoryDetailUiState, onBack: () -> Unit) {
                                 ) {
                                     Text("${set.setNumber}", modifier = Modifier.width(28.dp))
                                     Text(
-                                        SetText.didWithTarget(set),
+                                        SetText.didWithTarget(set, exercise.kind),
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(

@@ -6,6 +6,8 @@ import dev.workout.data.local.SessionEntity
 import dev.workout.data.local.SessionExerciseEntity
 import dev.workout.data.local.SessionSetEntity
 import dev.workout.data.local.toDomain
+import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.Session
 import dev.workout.domain.model.SessionStatus
@@ -87,6 +89,7 @@ class RoomSessionRepository(
                     exerciseId = exercise.id,
                     exerciseName = exercise.name,
                     sortOrder = exercise.sortOrder,
+                    kind = exercise.kind,
                     createdAt = now,
                     updatedAt = now,
                 )
@@ -94,15 +97,19 @@ class RoomSessionRepository(
             dao.insertSessionExercises(sessionExercises)
             dao.insertSets(
                 exercises.zip(sessionExercises).flatMap { (exercise, sessionExercise) ->
-                    (1..exercise.targetSets).map { setNumber ->
+                    val cardio = exercise.kind == ExerciseKind.CARDIO.name
+                    // A cardio exercise is one entry of time and distance; weights get targetSets rows.
+                    (1..(if (cardio) 1 else exercise.targetSets)).map { setNumber ->
                         SessionSetEntity(
                             id = newId(),
                             sessionExerciseId = sessionExercise.id,
                             setNumber = setNumber,
                             reps = null,
                             weight = null,
-                            targetReps = exercise.targetReps,
-                            targetWeight = exercise.targetWeight,
+                            targetReps = if (cardio) 0 else exercise.targetReps,
+                            targetWeight = if (cardio) 0.0 else exercise.targetWeight,
+                            targetDurationSec = if (cardio) exercise.targetDurationSec else 0,
+                            targetDistance = if (cardio) exercise.targetDistance else 0.0,
                             completed = false,
                             createdAt = now,
                             updatedAt = now,
@@ -139,13 +146,38 @@ class RoomSessionRepository(
         }
     }
 
+    override suspend fun updateSetDuration(setId: String, durationSec: Int) {
+        require(durationSec >= 0) { "time must not be negative" }
+        db.withTransaction {
+            val set = editableSet(setId)
+            if (set.durationSec == durationSec) return@withTransaction
+            dao.updateSets(listOf(set.copy(durationSec = durationSec, updatedAt = clock.millis())))
+        }
+    }
+
+    override suspend fun updateSetDistance(setId: String, distance: Double) {
+        val normalized = Cardio.normalizeDistance(distance)
+        db.withTransaction {
+            val set = editableSet(setId)
+            if (set.distance == normalized) return@withTransaction
+            dao.updateSets(listOf(set.copy(distance = normalized, updatedAt = clock.millis())))
+        }
+    }
+
     override suspend fun setSetCompleted(setId: String, completed: Boolean) {
         db.withTransaction {
             val set = editableSet(setId)
             if (set.completed == completed) return@withTransaction
+            val cardio = isCardio(set.sessionExerciseId)
             // Checking a set that wasn't logged means "did as planned": fill it from the target.
             // Values already entered are never overwritten.
-            val updated = if (completed) {
+            val updated = if (completed && cardio) {
+                set.copy(
+                    completed = true,
+                    durationSec = set.durationSec ?: set.targetDurationSec,
+                    distance = set.distance ?: set.targetDistance,
+                )
+            } else if (completed) {
                 set.copy(
                     completed = true,
                     reps = set.reps ?: set.targetReps,
@@ -164,6 +196,7 @@ class RoomSessionRepository(
                 "Unknown session exercise $sessionExerciseId"
             }
             inProgressSession(sessionExercise.sessionId)
+            require(sessionExercise.kind != ExerciseKind.CARDIO.name) { "A cardio exercise has a single entry" }
             val existing = dao.getSetsForSessionExercise(sessionExerciseId)
             val last = existing.lastOrNull()
             // The new set copies the last set's target; nothing is logged yet.
@@ -197,8 +230,9 @@ class RoomSessionRepository(
     override suspend fun removeSet(setId: String) {
         db.withTransaction {
             val set = editableSet(setId)
+            require(!isCardio(set.sessionExerciseId)) { "A cardio exercise has a single entry" }
             val now = clock.millis()
-            val remaining = dao.getSetsForSessionExercise(set.sessionExerciseId).filter { it.id != set.id }
+            val remaining =dao.getSetsForSessionExercise(set.sessionExerciseId).filter { it.id != set.id }
             val renumbered = remaining.mapIndexedNotNull { index, other ->
                 val number = index + 1
                 if (other.setNumber == number) null else other.copy(setNumber = number, updatedAt = now)
@@ -238,7 +272,9 @@ class RoomSessionRepository(
                 ),
             )
             nextTargets.forEach { target ->
-                require(target.sets >= 0 && target.reps >= 0) { "Targets must not be negative" }
+                require(target.sets >= 0 && target.reps >= 0 && (target.durationSec ?: 0) >= 0) {
+                    "Targets must not be negative"
+                }
                 val exercise = requireNotNull(routineDao.getExercise(target.exerciseId)) {
                     "Unknown exercise ${target.exerciseId}"
                 }
@@ -246,9 +282,12 @@ class RoomSessionRepository(
                     "Exercise ${target.exerciseId} is not in this session's routine"
                 }
                 val updated = exercise.copy(
-                    targetSets = target.sets,
+                    // A cardio exercise always has one entry.
+                    targetSets = if (exercise.kind == ExerciseKind.CARDIO.name) exercise.targetSets else target.sets,
                     targetReps = target.reps,
                     targetWeight = Weight.normalize(target.weight),
+                    targetDurationSec = target.durationSec ?: exercise.targetDurationSec,
+                    targetDistance = target.distance?.let(Cardio::normalizeDistance) ?: exercise.targetDistance,
                 )
                 // Only targets that actually changed are written.
                 if (updated != exercise) routineDao.updateExercise(updated.copy(updatedAt = now))
@@ -273,6 +312,9 @@ class RoomSessionRepository(
         inProgressSession(sessionExercise.sessionId)
         return set
     }
+
+    private suspend fun isCardio(sessionExerciseId: String): Boolean =
+        dao.getSessionExercise(sessionExerciseId)?.kind == ExerciseKind.CARDIO.name
 
     private suspend fun inProgressSession(sessionId: String): SessionEntity {
         val session = requireNotNull(dao.getSession(sessionId)) { "Unknown session $sessionId" }

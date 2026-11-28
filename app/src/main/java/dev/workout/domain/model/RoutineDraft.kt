@@ -13,6 +13,8 @@ data class RoutineDraft(
         if (exercises.any { it.targetSets < MIN_SETS }) add("Each exercise needs at least $MIN_SETS set.")
         if (exercises.any { it.targetReps < 0 }) add("Reps can't be negative.")
         if (exercises.any { it.targetWeight.isNaN() || it.targetWeight < 0 }) add("Weight can't be negative.")
+        if (exercises.any { it.targetDurationSec < 0 }) add("Time can't be negative.")
+        if (exercises.any { it.targetDistance.isNaN() || it.targetDistance < 0 }) add("Distance can't be negative.")
     }
 
     val isValid: Boolean get() = problems().isEmpty()
@@ -29,4 +31,9 @@ data class ExerciseDraft(
     val targetSets: Int,
     val targetReps: Int,
     val targetWeight: Double,
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
+    /** Cardio target time, whole seconds. */
+    val targetDurationSec: Int = 0,
+    /** Cardio target distance, miles. */
+    val targetDistance: Double = 0.0,
 )

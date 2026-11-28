@@ -1,5 +1,6 @@
 package dev.workout.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -32,6 +33,12 @@ data class ExerciseEntity(
     val targetSets: Int,
     val targetReps: Int,
     val targetWeight: Double,
+    /** WEIGHTS or CARDIO (schema v3). */
+    @ColumnInfo(defaultValue = "WEIGHTS") val kind: String = "WEIGHTS",
+    /** Cardio target time, whole seconds. */
+    @ColumnInfo(defaultValue = "0") val targetDurationSec: Int = 0,
+    /** Cardio target distance, miles. */
+    @ColumnInfo(defaultValue = "0") val targetDistance: Double = 0.0,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
@@ -75,6 +82,8 @@ data class SessionExerciseEntity(
     /** Snapshot of the exercise name when the session started. */
     val exerciseName: String,
     val sortOrder: Int,
+    /** Snapshot of the exercise kind when the session started (schema v3). */
+    @ColumnInfo(defaultValue = "WEIGHTS") val kind: String = "WEIGHTS",
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
@@ -102,6 +111,13 @@ data class SessionSetEntity(
     /** The plan for this set, copied when the set is created (schema v2). */
     val targetReps: Int,
     val targetWeight: Double,
+    /** Cardio plan for this set, copied when the set is created (schema v3). */
+    @ColumnInfo(defaultValue = "0") val targetDurationSec: Int = 0,
+    @ColumnInfo(defaultValue = "0") val targetDistance: Double = 0.0,
+    /** Cardio time actually done, whole seconds; null = not logged yet. */
+    val durationSec: Int? = null,
+    /** Cardio distance actually done, miles; null = not logged yet. */
+    val distance: Double? = null,
     val completed: Boolean,
     val createdAt: Long,
     val updatedAt: Long,

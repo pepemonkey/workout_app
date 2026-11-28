@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         SessionExerciseEntity::class,
         SessionSetEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

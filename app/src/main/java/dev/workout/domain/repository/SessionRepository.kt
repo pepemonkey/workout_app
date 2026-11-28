@@ -29,7 +29,16 @@ interface SessionRepository {
     /** Sets the weight and carries it down to the later unchecked sets of the same exercise. */
     suspend fun updateSetWeight(setId: String, weight: Double)
 
-    /** Checking a set with no logged values fills them from its target; entered values are kept. */
+    /** Cardio: the time actually done, in whole seconds. */
+    suspend fun updateSetDuration(setId: String, durationSec: Int)
+
+    /** Cardio: the distance actually done, in miles (rounded to 0.01). */
+    suspend fun updateSetDistance(setId: String, distance: Double)
+
+    /**
+     * Checking a set with no logged values fills them from its target (reps and weight, or time and
+     * distance for cardio); entered values are kept.
+     */
     suspend fun setSetCompleted(setId: String, completed: Boolean)
 
     /** Adds an unchecked, unlogged set that copies the last set's target. */

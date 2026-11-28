@@ -6,7 +6,9 @@ import dev.workout.data.local.ExerciseEntity
 import dev.workout.data.local.RoutineEntity
 import dev.workout.data.local.toDomain
 import dev.workout.domain.model.NewRoutine
+import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseDraft
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.Routine
 import dev.workout.domain.model.RoutineDraft
 import dev.workout.domain.model.Weight
@@ -56,9 +58,12 @@ class RoomRoutineRepository(
                         routineId = routineId,
                         name = exercise.name,
                         sortOrder = exerciseIndex,
-                        targetSets = exercise.targetSets,
+                        targetSets = targetSetsFor(exercise.kind, exercise.targetSets),
                         targetReps = exercise.targetReps,
                         targetWeight = Weight.normalize(exercise.targetWeight),
+                        kind = exercise.kind.name,
+                        targetDurationSec = exercise.targetDurationSec.coerceAtLeast(0),
+                        targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
                         createdAt = now,
                         updatedAt = now,
                     )
@@ -113,9 +118,12 @@ class RoomRoutineRepository(
                     val updated = current.copy(
                         name = exercise.name.trim(),
                         sortOrder = index,
-                        targetSets = exercise.targetSets,
+                        targetSets = targetSetsFor(exercise.kind, exercise.targetSets),
                         targetReps = exercise.targetReps,
                         targetWeight = Weight.normalize(exercise.targetWeight),
+                        kind = exercise.kind.name,
+                        targetDurationSec = exercise.targetDurationSec,
+                        targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
                     )
                     if (updated != current) changed += updated.copy(updatedAt = now)
                 }
@@ -153,10 +161,17 @@ class RoomRoutineRepository(
         routineId = routineId,
         name = draft.name.trim(),
         sortOrder = index,
-        targetSets = draft.targetSets,
+        targetSets = targetSetsFor(draft.kind, draft.targetSets),
         targetReps = draft.targetReps,
         targetWeight = Weight.normalize(draft.targetWeight),
+        kind = draft.kind.name,
+        targetDurationSec = draft.targetDurationSec,
+        targetDistance = Cardio.normalizeDistance(draft.targetDistance),
         createdAt = now,
         updatedAt = now,
     )
+
+    /** A cardio exercise is always one entry per session. */
+    private fun targetSetsFor(kind: ExerciseKind, sets: Int): Int =
+        if (kind == ExerciseKind.CARDIO) 1 else sets
 }

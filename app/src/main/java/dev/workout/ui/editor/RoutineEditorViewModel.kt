@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.workout.AppContainer
+import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseDraft
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.RoutineDraft
 import dev.workout.domain.model.Weight
 import dev.workout.domain.repository.RoutineInUseException
@@ -28,6 +30,11 @@ data class ExerciseRow(
     val sets: Int,
     val reps: Int,
     val weight: Double,
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
+    /** Cardio target time, whole seconds. */
+    val durationSec: Int = 0,
+    /** Cardio target distance, miles. */
+    val distance: Double = 0.0,
 )
 
 data class RoutineEditorUiState(
@@ -87,7 +94,17 @@ class RoutineEditorViewModel(
         }
         val locked = sessionRepository.observeInProgressSession().first()?.routineId == routineId
         val rows = routine.exercises.map {
-            ExerciseRow(it.id, it.id, it.name, it.targetSets, it.targetReps, it.targetWeight)
+            ExerciseRow(
+                key = it.id,
+                id = it.id,
+                name = it.name,
+                sets = it.targetSets,
+                reps = it.targetReps,
+                weight = it.targetWeight,
+                kind = it.kind,
+                durationSec = it.targetDurationSec,
+                distance = it.targetDistance,
+            )
         }
         original = draftOf(routine.name, rows)
         _uiState.update { it.copy(locked = locked) }
@@ -111,6 +128,23 @@ class RoutineEditorViewModel(
 
     fun onWeightStep(key: String, steps: Int) =
         editRow(key) { it.copy(weight = Weight.normalize(it.weight + steps * Weight.STEP)) }
+
+    /** Cardio is one entry of time and distance, so switching to it sets the target sets to 1. */
+    fun onKindChange(key: String, kind: ExerciseKind) = editRow(key) {
+        if (kind == ExerciseKind.CARDIO) it.copy(kind = kind, sets = RoutineDraft.MIN_SETS) else it.copy(kind = kind)
+    }
+
+    fun onDurationChange(key: String, durationSec: Int) =
+        editRow(key) { it.copy(durationSec = durationSec.coerceAtLeast(0)) }
+
+    fun onDurationStep(key: String, steps: Int) =
+        editRow(key) { it.copy(durationSec = (it.durationSec + steps * Cardio.TIME_STEP_SEC).coerceAtLeast(0)) }
+
+    fun onDistanceChange(key: String, distance: Double) =
+        editRow(key) { it.copy(distance = Cardio.normalizeDistance(distance)) }
+
+    fun onDistanceStep(key: String, steps: Int) =
+        editRow(key) { it.copy(distance = Cardio.normalizeDistance(it.distance + steps * Cardio.DISTANCE_STEP)) }
 
     /** Appends a blank exercise with default targets: 3 sets of 10 at 0 lb. */
     fun onAddExercise() = edit { state ->
@@ -236,7 +270,9 @@ class RoutineEditorViewModel(
 
     private fun draftOf(name: String, rows: List<ExerciseRow>) = RoutineDraft(
         name = name,
-        exercises = rows.map { ExerciseDraft(it.id, it.name, it.sets, it.reps, it.weight) },
+        exercises = rows.map {
+            ExerciseDraft(it.id, it.name, it.sets, it.reps, it.weight, it.kind, it.durationSec, it.distance)
+        },
     )
 
     companion object {

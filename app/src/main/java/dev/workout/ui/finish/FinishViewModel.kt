@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.workout.AppContainer
+import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.SessionStatus
 import dev.workout.domain.model.Weight
@@ -33,6 +35,11 @@ data class FinishItem(
     val sets: Int,
     val reps: Int,
     val weight: Double,
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
+    /** Cardio "Next time" time, whole seconds. */
+    val durationSec: Int = 0,
+    /** Cardio "Next time" distance, miles. */
+    val distance: Double = 0.0,
 )
 
 data class FinishUiState(
@@ -90,6 +97,9 @@ class FinishViewModel(
                 sets = current.targetSets,
                 reps = current.targetReps,
                 weight = current.targetWeight,
+                kind = sessionExercise.kind,
+                durationSec = current.targetDurationSec,
+                distance = current.targetDistance,
             )
         }
         _uiState.update {
@@ -126,6 +136,22 @@ class FinishViewModel(
         it.copy(weight = Weight.normalize(it.weight + steps * Weight.STEP))
     }
 
+    fun onDurationChange(exerciseId: String, durationSec: Int) = updateItem(exerciseId) {
+        it.copy(durationSec = durationSec.coerceAtLeast(0))
+    }
+
+    fun onDurationStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(durationSec = (it.durationSec + steps * Cardio.TIME_STEP_SEC).coerceAtLeast(0))
+    }
+
+    fun onDistanceChange(exerciseId: String, distance: Double) = updateItem(exerciseId) {
+        it.copy(distance = Cardio.normalizeDistance(distance))
+    }
+
+    fun onDistanceStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(distance = Cardio.normalizeDistance(it.distance + steps * Cardio.DISTANCE_STEP))
+    }
+
     fun onNotesChange(notes: String) {
         _uiState.update { it.copy(notes = notes) }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -140,7 +166,13 @@ class FinishViewModel(
         val state = _uiState.value
         if (state.loading || state.saving || state.saved) return
         _uiState.update { it.copy(saving = true, error = null) }
-        val targets = state.items.map { NextTarget(it.exerciseId, it.sets, it.reps, it.weight) }
+        val targets = state.items.map {
+            if (it.kind == ExerciseKind.CARDIO) {
+                NextTarget(it.exerciseId, it.sets, it.reps, it.weight, it.durationSec, it.distance)
+            } else {
+                NextTarget(it.exerciseId, it.sets, it.reps, it.weight)
+            }
+        }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
             writeLock.withLock {
                 try {

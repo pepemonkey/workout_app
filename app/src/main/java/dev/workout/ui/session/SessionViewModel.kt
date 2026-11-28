@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.workout.AppContainer
+import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.SessionStatus
@@ -86,6 +87,27 @@ class SessionViewModel(
     fun onWeightStep(setId: String, steps: Int) = write {
         val set = currentSet(setId) ?: return@write
         repository.updateSetWeight(setId, Weight.normalize((set.weight ?: set.targetWeight) + steps * Weight.STEP))
+    }
+
+    fun onDurationChange(setId: String, durationSec: Int) = write {
+        repository.updateSetDuration(setId, durationSec.coerceAtLeast(0))
+    }
+
+    /** Steps the time by whole minutes, starting from the target when nothing is logged. */
+    fun onDurationStep(setId: String, steps: Int) = write {
+        val set = currentSet(setId) ?: return@write
+        val base = set.durationSec ?: set.targetDurationSec
+        repository.updateSetDuration(setId, (base + steps * Cardio.TIME_STEP_SEC).coerceAtLeast(0))
+    }
+
+    fun onDistanceChange(setId: String, distance: Double) = write {
+        repository.updateSetDistance(setId, Cardio.normalizeDistance(distance))
+    }
+
+    fun onDistanceStep(setId: String, steps: Int) = write {
+        val set = currentSet(setId) ?: return@write
+        val base = set.distance ?: set.targetDistance
+        repository.updateSetDistance(setId, Cardio.normalizeDistance(base + steps * Cardio.DISTANCE_STEP))
     }
 
     fun onCheckedChange(setId: String, checked: Boolean) = write {

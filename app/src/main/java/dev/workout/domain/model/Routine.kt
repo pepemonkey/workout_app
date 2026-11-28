@@ -7,7 +7,11 @@ data class Routine(
     val exercises: List<Exercise>,
 )
 
-/** One target applies to every set of the exercise. */
+/**
+ * One target applies to every set of the exercise. A [ExerciseKind.WEIGHTS] exercise uses sets, reps
+ * and weight; a [ExerciseKind.CARDIO] one uses [targetDurationSec] and [targetDistance] and always has
+ * one set.
+ */
 data class Exercise(
     val id: String,
     val routineId: String,
@@ -16,6 +20,10 @@ data class Exercise(
     val targetSets: Int,
     val targetReps: Int,
     val targetWeight: Double,
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
+    val targetDurationSec: Int = 0,
+    /** Miles. */
+    val targetDistance: Double = 0.0,
 )
 
 /** A routine to create, e.g. from the seed file. */
@@ -29,4 +37,7 @@ data class NewExercise(
     val targetSets: Int,
     val targetReps: Int,
     val targetWeight: Double,
+    val kind: ExerciseKind = ExerciseKind.WEIGHTS,
+    val targetDurationSec: Int = 0,
+    val targetDistance: Double = 0.0,
 )

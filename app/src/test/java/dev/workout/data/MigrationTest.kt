@@ -6,7 +6,11 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import dev.workout.data.local.ALL_MIGRATIONS
 import dev.workout.data.local.AppDatabase
+import dev.workout.data.repository.RoomRoutineRepository
+import dev.workout.data.repository.RoomSessionRepository
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.SessionStatus
+import dev.workout.testing.MutableClock
 import dev.workout.testing.rawRow
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -47,7 +51,7 @@ class MigrationTest {
 
     @Test
     fun migrate1To2KeepsLoggedValuesAndCopiesThemIntoTargets() = runTest {
-        createV1Database { db ->
+        createDatabase(1) { db ->
             db.execSQL("INSERT INTO routine VALUES ('r1', 'Push', 0, 100, 100, NULL)")
             db.execSQL("INSERT INTO exercise VALUES ('e1', 'r1', 'Bench press', 0, 3, 8, 135.0, 100, 100, NULL)")
             db.execSQL(
@@ -97,9 +101,65 @@ class MigrationTest {
         }
     }
 
-    /** Creates the database exactly as schema v1 describes it, then runs [fill]. */
-    private fun createV1Database(fill: (SupportSQLiteDatabase) -> Unit) {
-        val schema = Json.parseToJsonElement(schemaFile(1).readText()).jsonObject["database"]!!.jsonObject
+    @Test
+    fun migrate2To3KeepsDataAndAddsWeightsDefaults() = runTest {
+        createDatabase(2) { db ->
+            db.execSQL("INSERT INTO routine VALUES ('r1', 'Push', 0, 100, 100, NULL)")
+            db.execSQL("INSERT INTO exercise VALUES ('e1', 'r1', 'Bench press', 0, 3, 8, 135.0, 100, 100, NULL)")
+            db.execSQL(
+                "INSERT INTO session VALUES ('s1', 'r1', 'Push', 'COMPLETED', 1000, 2000, " +
+                    "'America/Chicago', 'note', 1000, 2000, NULL)",
+            )
+            db.execSQL("INSERT INTO session_exercise VALUES ('se1', 's1', 'e1', 'Bench press', 0, 1000, 1000, NULL)")
+            // (id, sessionExerciseId, setNumber, reps, weight, targetReps, targetWeight, completed, createdAt, updatedAt, deletedAt)
+            db.execSQL("INSERT INTO session_set VALUES ('set1', 'se1', 1, 7, 140.0, 8, 135.0, 1, 1000, 1500, NULL)")
+            db.execSQL("INSERT INTO session_set VALUES ('set2', 'se1', 2, NULL, NULL, 8, 135.0, 0, 1000, 1600, NULL)")
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val exercise = db.rawRow("exercise", "e1")
+            assertEquals("Bench press", exercise["name"])
+            assertEquals(3L, exercise["targetSets"])
+            assertEquals(8L, exercise["targetReps"])
+            assertEquals(135.0, exercise["targetWeight"])
+            assertEquals("WEIGHTS", exercise["kind"])
+            assertEquals(0L, exercise["targetDurationSec"])
+            assertEquals(0.0, (exercise["targetDistance"] as Number).toDouble(), 0.0)
+            assertEquals(100L, exercise.updatedAt)
+
+            assertEquals("WEIGHTS", db.rawRow("session_exercise", "se1")["kind"])
+
+            val set1 = db.rawRow("session_set", "set1")
+            assertEquals(7L, set1["reps"])
+            assertEquals(140.0, set1["weight"])
+            assertEquals(8L, set1["targetReps"])
+            assertEquals(135.0, set1["targetWeight"])
+            assertEquals(0L, set1["targetDurationSec"])
+            assertEquals(0.0, (set1["targetDistance"] as Number).toDouble(), 0.0)
+            assertEquals(null, set1["durationSec"])
+            assertEquals(null, set1["distance"])
+            assertEquals(1500L, set1.updatedAt)
+            assertEquals(null, db.rawRow("session_set", "set2")["reps"])
+
+            // Reads back through the domain layer as a weights exercise.
+            val routine = RoomRoutineRepository(db, MutableClock()).getRoutine("r1")!!
+            assertEquals(ExerciseKind.WEIGHTS, routine.exercises.single().kind)
+            val session = RoomSessionRepository(db, MutableClock()).getSession("s1")!!
+            assertEquals("note", session.notes)
+            assertEquals(ExerciseKind.WEIGHTS, session.exercises.single().kind)
+            assertEquals(listOf(7, null), session.exercises.single().sets.map { it.reps })
+        } finally {
+            db.close()
+        }
+    }
+
+    /** Creates the database exactly as the exported schema [version] describes it, then runs [fill]. */
+    private fun createDatabase(version: Int, fill: (SupportSQLiteDatabase) -> Unit) {
+        val schema = Json.parseToJsonElement(schemaFile(version).readText()).jsonObject["database"]!!.jsonObject
         val statements = buildList {
             schema["entities"]!!.jsonArray.forEach { entity ->
                 entity as JsonObject
@@ -115,7 +175,7 @@ class MigrationTest {
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbName)
                 .callback(
-                    object : SupportSQLiteOpenHelper.Callback(1) {
+                    object : SupportSQLiteOpenHelper.Callback(version) {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             statements.forEach(db::execSQL)
                         }

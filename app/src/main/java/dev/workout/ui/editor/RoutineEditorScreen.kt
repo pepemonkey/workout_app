@@ -22,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.RoutineDraft
 import dev.workout.domain.model.Weight
 import dev.workout.ui.components.NumberStepper
@@ -200,6 +203,46 @@ private fun ExerciseCard(
                 }
             }
             if (editable) {
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = row.kind == ExerciseKind.WEIGHTS,
+                        onClick = { vm.onKindChange(row.key, ExerciseKind.WEIGHTS) },
+                        label = { Text("Weights") },
+                    )
+                    FilterChip(
+                        selected = row.kind == ExerciseKind.CARDIO,
+                        onClick = { vm.onKindChange(row.key, ExerciseKind.CARDIO) },
+                        label = { Text("Cardio") },
+                    )
+                }
+            }
+            if (editable && row.kind == ExerciseKind.CARDIO) {
+                Labeled("Time (min)") {
+                    NumberStepper(
+                        value = Cardio.formatTimeField(row.durationSec),
+                        keyboardType = KeyboardType.Ascii,
+                        parse = Cardio::parseTime,
+                        onValue = { vm.onDurationChange(row.key, it) },
+                        onMinus = { vm.onDurationStep(row.key, -1) },
+                        onPlus = { vm.onDurationStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Labeled("Distance (mi)") {
+                    NumberStepper(
+                        value = Cardio.formatDistance(row.distance),
+                        keyboardType = KeyboardType.Decimal,
+                        parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+                        onValue = { vm.onDistanceChange(row.key, it) },
+                        onMinus = { vm.onDistanceStep(row.key, -1) },
+                        onPlus = { vm.onDistanceStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else if (editable) {
                 Labeled("Sets") {
                     NumberStepper(
                         value = row.sets.toString(),
@@ -235,7 +278,11 @@ private fun ExerciseCard(
                 }
             } else {
                 Text(
-                    "${row.sets} × ${row.reps} × ${Weight.format(row.weight)}",
+                    if (row.kind == ExerciseKind.CARDIO) {
+                        "Cardio · ${Cardio.formatTime(row.durationSec)} · ${Cardio.formatDistanceWithUnit(row.distance)}"
+                    } else {
+                        "${row.sets} × ${row.reps} × ${Weight.format(row.weight)}"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
