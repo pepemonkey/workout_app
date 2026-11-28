@@ -81,3 +81,18 @@
   - The zone test could also cover two sessions in different zones.
   - `HistoryItem.date` is only used by tests.
   - The template's instrumented test is still present (not part of the gate).
+
+## M5: Separate logging from targets: done 2026-11-28
+Spec: SPEC-v0.1.md (owner-approved addendum, commit 3d8262f).
+- Commits: 99e8d87
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - Schema v2: `session_set` gains `targetReps`/`targetWeight`, and `reps`/`weight` become nullable. The migration rebuilds the table. The migration test builds a real v1 database from `1.json` under Robolectric (no `room-testing`).
+  - Empty did-fields show the target as a faint placeholder.
+  - A half-logged set shows `—` for the missing part (e.g. `— × 140`).
+  - The v0 "Finish defaults from checked sets" logic and its test were removed; the addendum replaces that requirement.
+- Non-blocking reviewer notes:
+  - The migration test could also check the routine and session_exercise rows and the session timestamps and zone.
+  - `finishSession` accepts sets ≥ 0; only the Finish screen enforces ≥ 1.
+  - Weight carry-down can leave a set with a weight but no reps (`— × 140`).
+  - A did-field can't be cleared back to "not logged" once set.
