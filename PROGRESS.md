@@ -96,3 +96,20 @@ Spec: SPEC-v0.1.md (owner-approved addendum, commit 3d8262f).
   - `finishSession` accepts sets ≥ 0; only the Finish screen enforces ≥ 1.
   - Weight carry-down can leave a set with a weight but no reps (`— × 140`).
   - A did-field can't be cleared back to "not logged" once set.
+
+## M6: Routine editor: done 2026-11-28
+Spec: SPEC-v0.1.md (owner-approved addendum).
+- Commits: a7140ae
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - A new exercise in the editor starts at 3 sets × 10 reps × 0 lb with a blank name; Save stays disabled until it has a name.
+  - Routine and exercise names are trimmed on save.
+  - Undoing an edit back to the loaded value clears the "unsaved changes" state.
+  - When the routine list is empty, Routines shows "No routines yet" with the New routine button.
+  - The editor's in-progress lock is checked when it opens; the repository enforces it again on Save and Delete.
+- Non-blocking reviewer notes:
+  - The editor's Save and Delete catch only RoutineInUse and IllegalArgument exceptions; any other error would crash and leave "Saving…" on screen.
+  - The editor draft lives only in the ViewModel, so it is lost on process death.
+  - Only the first validation problem is shown at a time.
+  - No test covers a NaN weight.
+  - Check on the device that tapping "Edit" doesn't also trigger the card's ripple.
