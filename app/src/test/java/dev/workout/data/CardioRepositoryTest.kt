@@ -181,6 +181,32 @@ class CardioRepositoryTest : DatabaseTest() {
     }
 
     @Test
+    fun cardioWritesSetUpdatedAtFromTheClockAndNoOpsDont() = runTest {
+        val session = sessionRepository.startSession(mixed().id)
+        val entry = session.exercises[1].sets.single()
+
+        clock.advanceMillis(1_000)
+        sessionRepository.updateSetDuration(entry.id, 25 * 60)
+        val afterDuration = clock.millis()
+        assertEquals(afterDuration, db.rawRow("session_set", entry.id).updatedAt)
+
+        clock.advanceMillis(1_000)
+        sessionRepository.updateSetDuration(entry.id, 25 * 60) // unchanged
+        assertEquals(afterDuration, db.rawRow("session_set", entry.id).updatedAt)
+
+        sessionRepository.updateSetDistance(entry.id, 2.5)
+        val afterDistance = clock.millis()
+        assertEquals(afterDistance, db.rawRow("session_set", entry.id).updatedAt)
+
+        clock.advanceMillis(1_000)
+        sessionRepository.updateSetDistance(entry.id, 2.5) // unchanged
+        assertEquals(afterDistance, db.rawRow("session_set", entry.id).updatedAt)
+
+        sessionRepository.setSetCompleted(entry.id, true)
+        assertEquals(clock.millis(), db.rawRow("session_set", entry.id).updatedAt)
+    }
+
+    @Test
     fun negativeCardioTargetsAreInvalid() {
         val bad = RoutineDraft("R", listOf(ExerciseDraft(null, "Run", 1, 0, 0.0, ExerciseKind.CARDIO, -1, 0.0)))
         assertEquals(listOf("Time can't be negative."), bad.problems())

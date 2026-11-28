@@ -279,7 +279,8 @@ private fun ExerciseCard(
             } else {
                 Text(
                     if (row.kind == ExerciseKind.CARDIO) {
-                        "Cardio · ${Cardio.formatTime(row.durationSec)} · ${Cardio.formatDistanceWithUnit(row.distance)}"
+                        "Cardio · ${Cardio.formatTime(row.durationSec)}" +
+                            (if (row.distance > 0.0) " · ${Cardio.formatDistanceWithUnit(row.distance)}" else "")
                     } else {
                         "${row.sets} × ${row.reps} × ${Weight.format(row.weight)}"
                     },

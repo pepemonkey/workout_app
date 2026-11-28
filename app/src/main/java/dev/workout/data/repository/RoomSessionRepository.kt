@@ -232,7 +232,7 @@ class RoomSessionRepository(
             val set = editableSet(setId)
             require(!isCardio(set.sessionExerciseId)) { "A cardio exercise has a single entry" }
             val now = clock.millis()
-            val remaining =dao.getSetsForSessionExercise(set.sessionExerciseId).filter { it.id != set.id }
+            val remaining = dao.getSetsForSessionExercise(set.sessionExerciseId).filter { it.id != set.id }
             val renumbered = remaining.mapIndexedNotNull { index, other ->
                 val number = index + 1
                 if (other.setNumber == number) null else other.copy(setNumber = number, updatedAt = now)
