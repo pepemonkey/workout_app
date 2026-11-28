@@ -30,6 +30,13 @@ interface RoutineDao {
     @Query("SELECT COUNT(*) FROM routine")
     suspend fun countAllRoutinesIncludingDeleted(): Int
 
+    /**
+     * Highest routine sortOrder, soft-deleted rows included, or -1 if there are none. Used to put a
+     * new routine after every routine that has ever existed.
+     */
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM routine")
+    suspend fun maxSortOrderIncludingDeleted(): Int
+
     @Insert
     suspend fun insertRoutine(routine: RoutineEntity)
 
@@ -41,4 +48,7 @@ interface RoutineDao {
 
     @Update
     suspend fun updateExercise(exercise: ExerciseEntity)
+
+    @Update
+    suspend fun updateExercises(exercises: List<ExerciseEntity>)
 }

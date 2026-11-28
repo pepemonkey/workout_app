@@ -1,0 +1,32 @@
+package dev.workout.domain.model
+
+/** A routine being created or edited. Exercises are in display order. */
+data class RoutineDraft(
+    val name: String,
+    val exercises: List<ExerciseDraft>,
+) {
+    /** What's wrong with the draft, as messages for the user; empty when it can be saved. */
+    fun problems(): List<String> = buildList {
+        if (name.isBlank()) add("Give the routine a name.")
+        if (exercises.isEmpty()) add("Add at least one exercise.")
+        if (exercises.any { it.name.isBlank() }) add("Every exercise needs a name.")
+        if (exercises.any { it.targetSets < MIN_SETS }) add("Each exercise needs at least $MIN_SETS set.")
+        if (exercises.any { it.targetReps < 0 }) add("Reps can't be negative.")
+        if (exercises.any { it.targetWeight.isNaN() || it.targetWeight < 0 }) add("Weight can't be negative.")
+    }
+
+    val isValid: Boolean get() = problems().isEmpty()
+
+    companion object {
+        const val MIN_SETS = 1
+    }
+}
+
+/** [id] is null for an exercise that doesn't exist yet. */
+data class ExerciseDraft(
+    val id: String?,
+    val name: String,
+    val targetSets: Int,
+    val targetReps: Int,
+    val targetWeight: Double,
+)

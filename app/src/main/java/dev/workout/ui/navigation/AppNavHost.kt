@@ -9,6 +9,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dev.workout.App
 import dev.workout.AppContainer
+import dev.workout.ui.editor.RoutineEditorDestination
+import dev.workout.ui.editor.RoutineEditorViewModel
 import dev.workout.ui.history.HistoryDestination
 import dev.workout.ui.history.HistoryDetailDestination
 import dev.workout.ui.history.HistoryDetailViewModel
@@ -35,6 +37,16 @@ fun AppNavHost() {
                     navController.navigate(SessionRoute(id)) { launchSingleTop = true }
                 },
                 onOpenHistory = { navController.navigate(HistoryRoute) { launchSingleTop = true } },
+                onEditRoutine = { id ->
+                    navController.navigate(RoutineEditorRoute(id)) { launchSingleTop = true }
+                },
+            )
+        }
+        composable<RoutineEditorRoute> { entry ->
+            val route = entry.toRoute<RoutineEditorRoute>()
+            RoutineEditorDestination(
+                viewModel = viewModel(factory = RoutineEditorViewModel.factory(container, route.routineId)),
+                onClose = { navController.popBackStack() },
             )
         }
         composable<SessionRoute> { entry ->

@@ -6,8 +6,11 @@ import dev.workout.data.local.ExerciseEntity
 import dev.workout.data.local.RoutineEntity
 import dev.workout.data.local.toDomain
 import dev.workout.domain.model.NewRoutine
+import dev.workout.domain.model.ExerciseDraft
 import dev.workout.domain.model.Routine
+import dev.workout.domain.model.RoutineDraft
 import dev.workout.domain.model.Weight
+import dev.workout.domain.repository.RoutineInUseException
 import dev.workout.domain.repository.RoutineRepository
 import java.time.Clock
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +23,7 @@ class RoomRoutineRepository(
 ) : RoutineRepository {
 
     private val dao = db.routineDao()
+    private val sessionDao = db.sessionDao()
 
     override fun observeRoutines(): Flow<List<Routine>> =
         combine(dao.observeRoutines(), dao.observeExercises()) { routines, exercises ->
@@ -63,4 +67,96 @@ class RoomRoutineRepository(
         }
         true
     }
+
+    override suspend fun createRoutine(draft: RoutineDraft): Routine {
+        requireValid(draft)
+        val id = db.withTransaction {
+            val now = clock.millis()
+            val routine = RoutineEntity(
+                id = newId(),
+                name = draft.name.trim(),
+                sortOrder = dao.maxSortOrderIncludingDeleted() + 1,
+                createdAt = now,
+                updatedAt = now,
+            )
+            dao.insertRoutine(routine)
+            dao.insertExercises(
+                draft.exercises.mapIndexed { index, exercise -> newExercise(routine.id, index, exercise, now) },
+            )
+            routine.id
+        }
+        return checkNotNull(getRoutine(id))
+    }
+
+    override suspend fun updateRoutine(id: String, draft: RoutineDraft): Routine {
+        requireValid(draft)
+        db.withTransaction {
+            val routine = requireNotNull(dao.getRoutine(id)) { "Unknown routine $id" }
+            requireNotInUse(id)
+            val now = clock.millis()
+
+            val name = draft.name.trim()
+            if (routine.name != name) dao.updateRoutine(routine.copy(name = name, updatedAt = now))
+
+            val existing = dao.getExercisesForRoutine(id).associateBy { it.id }
+            val keptIds = draft.exercises.mapNotNull { it.id }.toSet()
+            require(keptIds.size == draft.exercises.count { it.id != null }) { "Duplicate exercise in draft" }
+            keptIds.forEach { require(it in existing) { "Exercise $it isn't in routine $id" } }
+
+            val changed = mutableListOf<ExerciseEntity>()
+            val added = mutableListOf<ExerciseEntity>()
+            draft.exercises.forEachIndexed { index, exercise ->
+                val current = exercise.id?.let(existing::getValue)
+                if (current == null) {
+                    added += newExercise(id, index, exercise, now)
+                } else {
+                    val updated = current.copy(
+                        name = exercise.name.trim(),
+                        sortOrder = index,
+                        targetSets = exercise.targetSets,
+                        targetReps = exercise.targetReps,
+                        targetWeight = Weight.normalize(exercise.targetWeight),
+                    )
+                    if (updated != current) changed += updated.copy(updatedAt = now)
+                }
+            }
+            existing.values.filter { it.id !in keptIds }.forEach {
+                changed += it.copy(deletedAt = now, updatedAt = now)
+            }
+            if (changed.isNotEmpty()) dao.updateExercises(changed)
+            if (added.isNotEmpty()) dao.insertExercises(added)
+        }
+        return checkNotNull(getRoutine(id))
+    }
+
+    override suspend fun deleteRoutine(id: String) {
+        db.withTransaction {
+            val routine = requireNotNull(dao.getRoutine(id)) { "Unknown routine $id" }
+            requireNotInUse(id)
+            val now = clock.millis()
+            dao.updateExercises(dao.getExercisesForRoutine(id).map { it.copy(deletedAt = now, updatedAt = now) })
+            dao.updateRoutine(routine.copy(deletedAt = now, updatedAt = now))
+        }
+    }
+
+    private fun requireValid(draft: RoutineDraft) {
+        val problems = draft.problems()
+        require(problems.isEmpty()) { problems.joinToString(" ") }
+    }
+
+    private suspend fun requireNotInUse(routineId: String) {
+        if (sessionDao.getInProgressSession()?.routineId == routineId) throw RoutineInUseException(routineId)
+    }
+
+    private fun newExercise(routineId: String, index: Int, draft: ExerciseDraft, now: Long) = ExerciseEntity(
+        id = newId(),
+        routineId = routineId,
+        name = draft.name.trim(),
+        sortOrder = index,
+        targetSets = draft.targetSets,
+        targetReps = draft.targetReps,
+        targetWeight = Weight.normalize(draft.targetWeight),
+        createdAt = now,
+        updatedAt = now,
+    )
 }

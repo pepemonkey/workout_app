@@ -16,3 +16,7 @@ data object HistoryRoute
 
 @Serializable
 data class HistoryDetailRoute(val sessionId: String)
+
+/** [routineId] is null for a new routine. */
+@Serializable
+data class RoutineEditorRoute(val routineId: String? = null)

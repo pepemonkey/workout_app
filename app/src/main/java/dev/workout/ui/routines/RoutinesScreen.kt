@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +36,8 @@ fun RoutinesDestination(
     viewModel: RoutinesViewModel,
     onOpenSession: (String) -> Unit,
     onOpenHistory: () -> Unit,
+    /** Opens the routine editor; null creates a new routine. */
+    onEditRoutine: (String?) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.openSessionId) {
@@ -47,6 +51,8 @@ fun RoutinesDestination(
         onRoutineClick = viewModel::onRoutineClick,
         onResumeClick = viewModel::onResumeClick,
         onOpenHistory = onOpenHistory,
+        onEditRoutine = { onEditRoutine(it) },
+        onNewRoutine = { onEditRoutine(null) },
         onResumeExisting = viewModel::onResumeExisting,
         onDiscardAndStart = viewModel::onDiscardAndStart,
         onDismissDialog = viewModel::onDismissDialog,
@@ -60,6 +66,8 @@ fun RoutinesScreen(
     onRoutineClick: (String) -> Unit,
     onResumeClick: () -> Unit,
     onOpenHistory: () -> Unit,
+    onEditRoutine: (String) -> Unit,
+    onNewRoutine: () -> Unit,
     onResumeExisting: () -> Unit,
     onDiscardAndStart: () -> Unit,
     onDismissDialog: () -> Unit,
@@ -114,13 +122,34 @@ fun RoutinesScreen(
                         .fillMaxWidth()
                         .clickable(enabled = !state.busy) { onRoutineClick(routine.id) },
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(routine.name, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            exerciseCountLabel(routine.exerciseCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                    Row(
+                        Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Text(routine.name, style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                exerciseCountLabel(routine.exerciseCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        TextButton(onClick = { onEditRoutine(routine.id) }) { Text("Edit") }
                     }
+                }
+            }
+            if (state.routines.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        "No routines yet. Create one to get started.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+            item(key = "new") {
+                OutlinedButton(onClick = onNewRoutine, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ New routine")
                 }
             }
         }
