@@ -1,0 +1,30 @@
+package dev.workout.testing
+
+import app.cash.turbine.ReceiveTurbine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+/** Runs viewModelScope on a test dispatcher. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}
+
+/** Skips states until one matches. StateFlow conflates, so tests wait for the state they need. */
+suspend fun <T> ReceiveTurbine<T>.awaitUntil(predicate: (T) -> Boolean): T {
+    while (true) {
+        val item = awaitItem()
+        if (predicate(item)) return item
+    }
+}
