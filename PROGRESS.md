@@ -14,3 +14,23 @@
   - `appContext` in AppContainer is unused until M1.
   - The placeholder screens have no navigation between them yet (M2 to M4 add it).
   - Commit the exported Room schema in M1.
+
+## M1: Data layer: done 2026-11-28
+- Commits: 26b2180
+- Review rounds: 1; final verdict PASS
+- Decisions:
+  - The repository exposes the full session API, including `finishSession`, so the spec's data-layer tests (transactional finish, discard, history, soft delete, updatedAt) are in M1. The "Next time" defaults computation is left for M3.
+  - Seeding counts every routine row, soft-deleted ones included, so it never re-seeds ("skipped if any routine already exists").
+  - Removing a set soft-deletes it and renumbers the remaining sets of that exercise (each renumbered set's `updatedAt` is set).
+  - `addSet` copies the last set; if every set was removed, it falls back to the exercise's current targets.
+  - Weight carry-down applies to every later unchecked set of the same exercise, not only to the sets up to the next checked one.
+  - Weights are rounded to the nearest 0.5 lb when stored. Rounding and formatting live in `domain/model/Weight`.
+  - A session records `zoneId` from the injected Clock's zone (`Clock.systemDefaultZone()` in the app).
+  - Only an IN_PROGRESS session can be edited, discarded or finished; writes to other sessions are rejected.
+  - Room tests use Robolectric (SDK 36, plain `Application`) with an in-memory database.
+- Non-blocking reviewer notes:
+  - `finishSession` overwrites notes with whatever it is passed; M3 must pass the current notes through.
+  - `finishSession` doesn't check that a NextTarget's exercise belongs to the session's routine.
+  - `Clock.systemDefaultZone()` fixes the zone when the process starts.
+  - Seeding is asynchronous, so Routines may be empty for a moment on first launch.
+  - The "Finish defaults" test belongs to M3.
