@@ -126,3 +126,21 @@ Spec: SPEC-v0.2.md (owner request in chat, 2026-11-28).
   - The older-date label test builds its expected value with `Formatters.date` (locale-dependent) instead of a literal.
   - The query test's discarded/in-progress cases are also excluded by `completedAt IS NOT NULL`, so they don't pin the status filter.
   - Soft-deleted routines still appear in the last-completed map (harmless; the ViewModel only looks up live routines).
+
+## M8: Cardio exercises: done 2026-11-28
+Spec: SPEC-v0.2.md (owner request in chat, 2026-11-28; written by the agent and not yet separately approved).
+- Commits: 2329ebc, f3dc6d7
+- Review rounds: 2; final verdict PASS
+- Decisions:
+  - Two kinds: `WEIGHTS` (unchanged) and `CARDIO`. A cardio exercise is always exactly one session entry (one `session_set` row using the new duration/distance columns), with no Add set or remove.
+  - Schema v3 uses additive `ALTER TABLE ADD COLUMN` with defaults; existing rows become weights exercises. The migration test builds a real v2 database from `2.json`.
+  - Time is stored in whole seconds. It's typed as `30` (minutes), `30:15` or `1:05:00`; parts after the first must be two digits. The field shows `30` for whole minutes, so saving as you type never rewrites the text. Steppers move ±1 min.
+  - Distance is in miles, rounded to 0.01, with ±0.1 mi steppers. A zero distance target is hidden in target text (`30:00`).
+  - Switching an exercise to Cardio sets its target sets to 1; its reps and weight are kept, so switching back restores them (with 1 set).
+  - In History's "X of Y sets", a cardio entry counts as one set. A half-logged entry shows `—` for the missing part (`28:30 · — mi`).
+  - `NextTarget` gained optional `durationSec`/`distance`; null leaves the stored cardio target unchanged.
+- Non-blocking reviewer notes:
+  - `createRoutine`/`updateRoutine` rely on draft validation for non-negative time (the seed path clamps it).
+  - Reps/weight writes aren't rejected on a cardio entry (or time/distance on a weights set); the UI never does this.
+  - Typing `1:05:00` saves 65 min, and the field then shows `65`.
+  - The Session time placeholder shows `30` while the target text beside it shows `30:00`.
