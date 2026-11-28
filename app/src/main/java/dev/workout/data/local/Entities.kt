@@ -108,6 +108,12 @@ data class SessionSetEntity(
     val deletedAt: Long? = null,
 )
 
+/** Latest completion per routine, for the Routines screen. */
+data class LastCompletedRow(
+    val routineId: String,
+    val completedAt: Long,
+)
+
 /** Result row for the History list query. */
 data class SessionSummaryRow(
     val id: String,

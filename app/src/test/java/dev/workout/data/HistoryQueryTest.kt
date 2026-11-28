@@ -55,6 +55,37 @@ class HistoryQueryTest : DatabaseTest() {
     }
 
     @Test
+    fun lastCompletedIsTheLatestFinishPerRoutineIgnoringOtherSessions() = runTest {
+        val (push, legs) = seed()
+
+        val first = sessionRepository.startSession(push.id)
+        sessionRepository.finishSession(first.id, emptyList(), null)
+        val firstDone = clock.now
+
+        clock.advanceMillis(86_400_000)
+        val second = sessionRepository.startSession(push.id)
+        clock.advanceMillis(3_600_000)
+        sessionRepository.finishSession(second.id, emptyList(), null)
+        val secondDone = clock.now
+
+        // Later, but soft-deleted: ignored.
+        clock.advanceMillis(86_400_000)
+        val deleted = sessionRepository.startSession(push.id)
+        sessionRepository.finishSession(deleted.id, emptyList(), null)
+        val deletedRow = db.sessionDao().getSession(deleted.id)!!
+        db.sessionDao().updateSession(deletedRow.copy(deletedAt = clock.millis(), updatedAt = clock.millis()))
+
+        // Discarded and in-progress sessions don't count either.
+        clock.advanceMillis(86_400_000)
+        sessionRepository.discardSession(sessionRepository.startSession(legs.id).id)
+        sessionRepository.startSession(push.id)
+
+        val last = sessionRepository.observeLastCompletedByRoutine().first()
+        assertEquals(mapOf(push.id to secondDone), last)
+        assertTrue(firstDone < secondDone)
+    }
+
+    @Test
     fun historyUpdatesWhenSessionIsFinished() = runTest {
         val session = sessionRepository.startSession(push().id)
         sessionRepository.observeCompletedSessions().test {

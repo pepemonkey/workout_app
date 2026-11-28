@@ -51,6 +51,15 @@ interface SessionDao {
     )
     fun observeCompletedSessionSummaries(): Flow<List<SessionSummaryRow>>
 
+    @Query(
+        """
+        SELECT routineId, MAX(completedAt) AS completedAt FROM session
+        WHERE status = 'COMPLETED' AND deletedAt IS NULL AND completedAt IS NOT NULL
+        GROUP BY routineId
+        """,
+    )
+    fun observeLastCompletedByRoutine(): Flow<List<LastCompletedRow>>
+
     // Session exercises
 
     @Query("SELECT * FROM session_exercise WHERE sessionId = :sessionId AND deletedAt IS NULL ORDER BY sortOrder")

@@ -132,6 +132,11 @@ fun RoutinesScreen(
                                 exerciseCountLabel(routine.exerciseCount),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
+                            Text(
+                                routine.lastDone,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         TextButton(onClick = { onEditRoutine(routine.id) }) { Text("Edit") }
                     }

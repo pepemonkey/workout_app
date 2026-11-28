@@ -9,6 +9,8 @@ import dev.workout.AppContainer
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionAlreadyInProgressException
 import dev.workout.domain.repository.SessionRepository
+import dev.workout.ui.LastDone
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class RoutineItem(val id: String, val name: String, val exerciseCount: Int)
+data class RoutineItem(
+    val id: String,
+    val name: String,
+    val exerciseCount: Int,
+    /** "Last done: yesterday", or "Not done yet". */
+    val lastDone: String = LastDone.NEVER,
+)
 
 data class ResumeCard(
     val sessionId: String,
@@ -51,6 +59,7 @@ private data class Transient(
 class RoutinesViewModel(
     private val routineRepository: RoutineRepository,
     private val sessionRepository: SessionRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val transient = MutableStateFlow(Transient())
@@ -58,11 +67,20 @@ class RoutinesViewModel(
     val uiState: StateFlow<RoutinesUiState> = combine(
         routineRepository.observeRoutines(),
         sessionRepository.observeInProgressSession(),
+        sessionRepository.observeLastCompletedByRoutine(),
         transient,
-    ) { routines, inProgress, t ->
+    ) { routines, inProgress, lastCompleted, t ->
+        val now = clock.instant()
         RoutinesUiState(
             loading = false,
-            routines = routines.map { RoutineItem(it.id, it.name, it.exercises.size) },
+            routines = routines.map {
+                RoutineItem(
+                    id = it.id,
+                    name = it.name,
+                    exerciseCount = it.exercises.size,
+                    lastDone = LastDone.label(lastCompleted[it.id], now, clock.zone),
+                )
+            },
             resume = inProgress?.let { ResumeCard(it.id, it.routineName, it.startedAt, it.zoneId) },
             pendingStart = t.pendingStart,
             openSessionId = t.openSessionId,
@@ -132,7 +150,7 @@ class RoutinesViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { RoutinesViewModel(container.routineRepository, container.sessionRepository) }
+            initializer { RoutinesViewModel(container.routineRepository, container.sessionRepository, container.clock) }
         }
     }
 }

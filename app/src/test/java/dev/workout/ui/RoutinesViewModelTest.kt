@@ -5,6 +5,7 @@ import dev.workout.domain.model.SessionStatus
 import dev.workout.testing.DatabaseTest
 import dev.workout.testing.MainDispatcherRule
 import dev.workout.testing.awaitUntil
+import dev.workout.ui.LastDone
 import dev.workout.ui.routines.PendingStart
 import dev.workout.ui.routines.RoutineItem
 import dev.workout.ui.routines.RoutinesViewModel
@@ -25,7 +26,24 @@ class RoutinesViewModelTest : DatabaseTest() {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun viewModel() = RoutinesViewModel(routineRepository, sessionRepository)
+    private fun viewModel() = RoutinesViewModel(routineRepository, sessionRepository, clock)
+
+    @Test
+    fun finishingASessionUpdatesThatRoutinesLastDone() = runTest {
+        val (push, legs) = seed()
+        val vm = viewModel()
+        vm.uiState.test {
+            val before = awaitUntil { it.routines.isNotEmpty() }
+            assertEquals(listOf(LastDone.NEVER, LastDone.NEVER), before.routines.map { it.lastDone })
+
+            val session = sessionRepository.startSession(push.id)
+            sessionRepository.finishSession(session.id, emptyList(), null)
+            val after = awaitUntil { state -> state.routines.first { it.id == push.id }.lastDone != LastDone.NEVER }
+            assertEquals("Last done: today", after.routines.first { it.id == push.id }.lastDone)
+            assertEquals(LastDone.NEVER, after.routines.first { it.id == legs.id }.lastDone)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun showsRoutinesInSortOrderWithExerciseCounts() = runTest {

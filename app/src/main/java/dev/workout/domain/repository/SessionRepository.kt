@@ -3,6 +3,7 @@ package dev.workout.domain.repository
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.Session
 import dev.workout.domain.model.SessionSummary
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /** Thrown when starting a session while another one is still IN_PROGRESS. */
@@ -50,4 +51,7 @@ interface SessionRepository {
 
     /** COMPLETED sessions, newest first. */
     fun observeCompletedSessions(): Flow<List<SessionSummary>>
+
+    /** Routine id → latest completedAt of its COMPLETED sessions. Routines never finished are absent. */
+    fun observeLastCompletedByRoutine(): Flow<Map<String, Instant>>
 }

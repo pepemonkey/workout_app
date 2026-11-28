@@ -14,6 +14,7 @@ import dev.workout.domain.model.Weight
 import dev.workout.domain.repository.SessionAlreadyInProgressException
 import dev.workout.domain.repository.SessionRepository
 import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -257,6 +258,11 @@ class RoomSessionRepository(
 
     override fun observeCompletedSessions(): Flow<List<SessionSummary>> =
         dao.observeCompletedSessionSummaries().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeLastCompletedByRoutine(): Flow<Map<String, Instant>> =
+        dao.observeLastCompletedByRoutine()
+            .map { rows -> rows.associate { it.routineId to Instant.ofEpochMilli(it.completedAt) } }
+            .distinctUntilChanged()
 
     /** A live set whose session is IN_PROGRESS; finished sessions are read-only. */
     private suspend fun editableSet(setId: String): SessionSetEntity {
