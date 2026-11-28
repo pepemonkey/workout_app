@@ -1,4 +1,4 @@
-package com.example.workoutapp.ui.theme
+package dev.workout.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

@@ -1,4 +1,4 @@
-package com.example.workoutapp
+package dev.workout
 
 import org.junit.Test
 
