@@ -51,9 +51,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.Weight
+import dev.workout.ui.components.NumberStepper
 
 @Composable
-fun SessionRoute(
+fun SessionDestination(
     viewModel: SessionViewModel,
     onOpenFinish: () -> Unit,
     onExitToRoutines: () -> Unit,
@@ -225,7 +226,7 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        Stepper(
+        NumberStepper(
             value = set.reps.toString(),
             keyboardType = KeyboardType.Number,
             parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
@@ -234,7 +235,7 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
             onPlus = { actions.onRepsStep(set.id, 1) },
             modifier = Modifier.weight(1f),
         )
-        Stepper(
+        NumberStepper(
             value = Weight.formatNumber(set.weight),
             keyboardType = KeyboardType.Decimal,
             parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
@@ -254,55 +255,4 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
             contentPadding = PaddingValues(0.dp),
         ) { Text("✕") }
     }
-}
-
-/**
- * A number field with −/+ buttons. The text being typed is kept locally; every value that parses
- * is saved right away, and the field resets to the stored value when that changes or on focus loss.
- */
-@Composable
-private fun <T> Stepper(
-    value: String,
-    keyboardType: KeyboardType,
-    parse: (String) -> T?,
-    onValue: (T) -> Unit,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var text by remember(value) { mutableStateOf(value) }
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        StepButton("−", onMinus)
-        BasicTextField(
-            value = text,
-            onValueChange = { new ->
-                text = new
-                parse(new)?.let(onValue)
-            },
-            singleLine = true,
-            textStyle = TextStyle(
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-            modifier = Modifier
-                .weight(1f)
-                .height(36.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                .padding(top = 7.dp)
-                .onFocusChanged { if (!it.isFocused) text = value },
-        )
-        StepButton("+", onPlus)
-    }
-}
-
-@Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.size(32.dp),
-        contentPadding = PaddingValues(0.dp),
-    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
 }

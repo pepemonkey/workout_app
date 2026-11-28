@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.ui.Formatters
 
 @Composable
-fun RoutinesRoute(
+fun RoutinesDestination(
     viewModel: RoutinesViewModel,
     onOpenSession: (String) -> Unit,
     onOpenHistory: () -> Unit,

@@ -10,9 +10,11 @@ import androidx.navigation.toRoute
 import dev.workout.App
 import dev.workout.AppContainer
 import dev.workout.ui.PlaceholderScreen
-import dev.workout.ui.routines.RoutinesRoute
+import dev.workout.ui.routines.RoutinesDestination
 import dev.workout.ui.routines.RoutinesViewModel
-import dev.workout.ui.session.SessionRoute
+import dev.workout.ui.session.SessionDestination
+import dev.workout.ui.finish.FinishDestination
+import dev.workout.ui.finish.FinishViewModel
 import dev.workout.ui.session.SessionViewModel
 
 @Composable
@@ -24,7 +26,7 @@ fun AppNavHost() {
     val container = appContainer()
     NavHost(navController = navController, startDestination = RoutinesRoute) {
         composable<RoutinesRoute> {
-            RoutinesRoute(
+            RoutinesDestination(
                 viewModel = viewModel(factory = RoutinesViewModel.factory(container)),
                 onOpenSession = { id ->
                     navController.navigate(SessionRoute(id)) { launchSingleTop = true }
@@ -34,7 +36,7 @@ fun AppNavHost() {
         }
         composable<SessionRoute> { entry ->
             val route = entry.toRoute<SessionRoute>()
-            SessionRoute(
+            SessionDestination(
                 viewModel = viewModel(factory = SessionViewModel.factory(container, route.sessionId)),
                 onOpenFinish = {
                     navController.navigate(FinishRoute(route.sessionId)) { launchSingleTop = true }
@@ -43,7 +45,14 @@ fun AppNavHost() {
             )
         }
         composable<FinishRoute> { entry ->
-            PlaceholderScreen(title = "Finish ${entry.toRoute<FinishRoute>().sessionId}")
+            val route = entry.toRoute<FinishRoute>()
+            FinishDestination(
+                viewModel = viewModel(factory = FinishViewModel.factory(container, route.sessionId)),
+                onBack = { navController.popBackStack() },
+                // Saving removes both Finish and Session from the back stack.
+                onSaved = { navController.popBackStack(RoutinesRoute, inclusive = false) },
+                onExitToRoutines = { navController.popBackStack(RoutinesRoute, inclusive = false) },
+            )
         }
         composable<HistoryRoute> {
             PlaceholderScreen(title = "History")

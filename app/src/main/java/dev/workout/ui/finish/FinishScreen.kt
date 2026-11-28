@@ -1,0 +1,198 @@
+package dev.workout.ui.finish
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.workout.domain.model.Weight
+import dev.workout.ui.components.NumberStepper
+
+@Composable
+fun FinishDestination(
+    viewModel: FinishViewModel,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    onExitToRoutines: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.saved, state.exitToRoutines) {
+        when {
+            state.saved -> {
+                viewModel.onNavigated()
+                onSaved()
+            }
+            state.exitToRoutines -> {
+                viewModel.onNavigated()
+                onExitToRoutines()
+            }
+        }
+    }
+    FinishScreen(
+        state = state,
+        onBack = onBack,
+        onSetsChange = viewModel::onSetsChange,
+        onSetsStep = viewModel::onSetsStep,
+        onRepsChange = viewModel::onRepsChange,
+        onRepsStep = viewModel::onRepsStep,
+        onWeightChange = viewModel::onWeightChange,
+        onWeightStep = viewModel::onWeightStep,
+        onNotesChange = viewModel::onNotesChange,
+        onSave = viewModel::onSave,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FinishScreen(
+    state: FinishUiState,
+    onBack: () -> Unit,
+    onSetsChange: (String, Int) -> Unit,
+    onSetsStep: (String, Int) -> Unit,
+    onRepsChange: (String, Int) -> Unit,
+    onRepsStep: (String, Int) -> Unit,
+    onWeightChange: (String, Double) -> Unit,
+    onWeightStep: (String, Int) -> Unit,
+    onNotesChange: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Finish ${state.routineName}") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    state.error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    Button(
+                        onClick = onSave,
+                        enabled = !state.loading && !state.saving,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (state.saving) "Saving…" else "Save") }
+                }
+            }
+        },
+    ) { padding ->
+        if (state.loading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 16.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "header") {
+                Text(
+                    "Next time",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            items(state.items, key = { it.exerciseId }) { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${item.checkedSets} of ${item.totalSets} sets checked",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LabeledStepper("Sets") {
+                            NumberStepper(
+                                value = item.sets.toString(),
+                                keyboardType = KeyboardType.Number,
+                                parse = { it.toIntOrNull()?.takeIf { n -> n >= FinishViewModel.MIN_SETS } },
+                                onValue = { onSetsChange(item.exerciseId, it) },
+                                onMinus = { onSetsStep(item.exerciseId, -1) },
+                                onPlus = { onSetsStep(item.exerciseId, 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        LabeledStepper("Reps") {
+                            NumberStepper(
+                                value = item.reps.toString(),
+                                keyboardType = KeyboardType.Number,
+                                parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+                                onValue = { onRepsChange(item.exerciseId, it) },
+                                onMinus = { onRepsStep(item.exerciseId, -1) },
+                                onPlus = { onRepsStep(item.exerciseId, 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        LabeledStepper("Weight (lb)") {
+                            NumberStepper(
+                                value = Weight.formatNumber(item.weight),
+                                keyboardType = KeyboardType.Decimal,
+                                parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+                                onValue = { onWeightChange(item.exerciseId, it) },
+                                onMinus = { onWeightStep(item.exerciseId, -1) },
+                                onPlus = { onWeightStep(item.exerciseId, 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "notes") {
+                OutlinedTextField(
+                    value = state.notes,
+                    onValueChange = onNotesChange,
+                    label = { Text("Notes (optional)") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabeledStepper(label: String, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium)
+        content()
+    }
+}

@@ -1,0 +1,181 @@
+package dev.workout.ui.finish
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.workout.AppContainer
+import dev.workout.domain.model.NextTarget
+import dev.workout.domain.model.SessionStatus
+import dev.workout.domain.model.Weight
+import dev.workout.domain.model.defaultNextTarget
+import dev.workout.domain.repository.RoutineRepository
+import dev.workout.domain.repository.SessionRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** One exercise's "Next time" values, as shown and edited on the Finish screen. */
+data class FinishItem(
+    val exerciseId: String,
+    val name: String,
+    val checkedSets: Int,
+    val totalSets: Int,
+    val sets: Int,
+    val reps: Int,
+    val weight: Double,
+)
+
+data class FinishUiState(
+    val loading: Boolean = true,
+    val routineName: String = "",
+    val items: List<FinishItem> = emptyList(),
+    val notes: String = "",
+    val saving: Boolean = false,
+    /** One-off navigation after a successful save. */
+    val saved: Boolean = false,
+    /** One-off navigation when the session can no longer be finished (e.g. discarded elsewhere). */
+    val exitToRoutines: Boolean = false,
+    val error: String? = null,
+)
+
+/**
+ * The "Next time" values are computed once when the screen opens and edited locally; nothing is
+ * written to the targets until Save. Notes are saved to the session as they're typed, so going back
+ * to the Session screen (or killing the app) keeps them.
+ */
+class FinishViewModel(
+    private val sessionId: String,
+    private val sessionRepository: SessionRepository,
+    private val routineRepository: RoutineRepository,
+    private val writeScope: CoroutineScope,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(FinishUiState())
+    val uiState: StateFlow<FinishUiState> = _uiState.asStateFlow()
+
+    private val writeLock = Mutex()
+
+    init {
+        viewModelScope.launch { load() }
+    }
+
+    private suspend fun load() {
+        val session = sessionRepository.getSession(sessionId)
+        if (session == null || session.status != SessionStatus.IN_PROGRESS) {
+            _uiState.update { it.copy(loading = false, exitToRoutines = true) }
+            return
+        }
+        val exercises = routineRepository.getRoutine(session.routineId)?.exercises.orEmpty()
+            .associateBy { it.id }
+        val items = session.exercises.mapNotNull { sessionExercise ->
+            // An exercise removed from the routine since the session started has no targets to update.
+            val current = exercises[sessionExercise.exerciseId] ?: return@mapNotNull null
+            val next = defaultNextTarget(sessionExercise, current)
+            FinishItem(
+                exerciseId = current.id,
+                name = sessionExercise.exerciseName,
+                checkedSets = sessionExercise.sets.count { it.completed },
+                totalSets = sessionExercise.sets.size,
+                sets = next.sets,
+                reps = next.reps,
+                weight = next.weight,
+            )
+        }
+        _uiState.update {
+            it.copy(
+                loading = false,
+                routineName = session.routineName,
+                items = items,
+                notes = session.notes.orEmpty(),
+            )
+        }
+    }
+
+    fun onSetsChange(exerciseId: String, sets: Int) = updateItem(exerciseId) {
+        it.copy(sets = sets.coerceAtLeast(MIN_SETS))
+    }
+
+    fun onSetsStep(exerciseId: String, delta: Int) = updateItem(exerciseId) {
+        it.copy(sets = (it.sets + delta).coerceAtLeast(MIN_SETS))
+    }
+
+    fun onRepsChange(exerciseId: String, reps: Int) = updateItem(exerciseId) {
+        it.copy(reps = reps.coerceAtLeast(0))
+    }
+
+    fun onRepsStep(exerciseId: String, delta: Int) = updateItem(exerciseId) {
+        it.copy(reps = (it.reps + delta).coerceAtLeast(0))
+    }
+
+    fun onWeightChange(exerciseId: String, weight: Double) = updateItem(exerciseId) {
+        it.copy(weight = Weight.normalize(weight))
+    }
+
+    fun onWeightStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(weight = Weight.normalize(it.weight + steps * Weight.STEP))
+    }
+
+    fun onNotesChange(notes: String) {
+        _uiState.update { it.copy(notes = notes) }
+        writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            writeLock.withLock {
+                runCatching { sessionRepository.updateNotes(sessionId, notes) }
+            }
+        }
+    }
+
+    /** Saves in one transaction: COMPLETED + completedAt + notes, and the new targets. */
+    fun onSave() {
+        val state = _uiState.value
+        if (state.loading || state.saving || state.saved) return
+        _uiState.update { it.copy(saving = true, error = null) }
+        val targets = state.items.map { NextTarget(it.exerciseId, it.sets, it.reps, it.weight) }
+        writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            writeLock.withLock {
+                try {
+                    sessionRepository.finishSession(sessionId, targets, _uiState.value.notes)
+                    _uiState.update { it.copy(saving = false, saved = true) }
+                } catch (e: IllegalStateException) {
+                    _uiState.update { it.copy(saving = false, exitToRoutines = true) }
+                } catch (e: IllegalArgumentException) {
+                    _uiState.update { it.copy(saving = false, error = "Couldn't save this workout.") }
+                }
+            }
+        }
+    }
+
+    fun onNavigated() {
+        _uiState.update { it.copy(saved = false, exitToRoutines = false) }
+    }
+
+    private fun updateItem(exerciseId: String, change: (FinishItem) -> FinishItem) {
+        _uiState.update { state ->
+            state.copy(items = state.items.map { if (it.exerciseId == exerciseId) change(it) else it })
+        }
+    }
+
+    companion object {
+        /** "Next time" needs at least one set, or the next session would start empty. */
+        const val MIN_SETS = 1
+
+        fun factory(container: AppContainer, sessionId: String): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    FinishViewModel(
+                        sessionId,
+                        container.sessionRepository,
+                        container.routineRepository,
+                        container.applicationScope,
+                    )
+                }
+            }
+    }
+}

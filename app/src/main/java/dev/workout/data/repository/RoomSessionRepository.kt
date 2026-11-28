@@ -225,6 +225,9 @@ class RoomSessionRepository(
                 val exercise = requireNotNull(routineDao.getExercise(target.exerciseId)) {
                     "Unknown exercise ${target.exerciseId}"
                 }
+                require(exercise.routineId == session.routineId) {
+                    "Exercise ${target.exerciseId} is not in this session's routine"
+                }
                 routineDao.updateExercise(
                     exercise.copy(
                         targetSets = target.sets,

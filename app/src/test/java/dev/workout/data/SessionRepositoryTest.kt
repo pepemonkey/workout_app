@@ -215,6 +215,24 @@ class SessionRepositoryTest : DatabaseTest() {
     }
 
     @Test
+    fun finishRejectsTargetsForAnotherRoutinesExercise() = runTest {
+        val (push, legs) = seed()
+        val session = sessionRepository.startSession(push.id)
+
+        val result = runCatching {
+            sessionRepository.finishSession(
+                session.id,
+                listOf(NextTarget(legs.exercises[0].id, sets = 1, reps = 1, weight = 1.0)),
+                notes = null,
+            )
+        }
+
+        assertTrue(result.isFailure)
+        assertEquals(SessionStatus.IN_PROGRESS, sessionRepository.getSession(session.id)!!.status)
+        assertEquals(legs, routineRepository.getRoutine(legs.id))
+    }
+
+    @Test
     fun finishedSessionIsReadOnly() = runTest {
         val session = sessionRepository.startSession(push().id)
         sessionRepository.finishSession(session.id, emptyList(), null)
