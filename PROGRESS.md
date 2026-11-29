@@ -144,3 +144,16 @@ Spec: SPEC-v0.2.md (owner request in chat, 2026-11-28; written by the agent and 
   - Reps/weight writes aren't rejected on a cardio entry (or time/distance on a weights set); the UI never does this.
   - Typing `1:05:00` saves 65 min, and the field then shows `65`.
   - The Session time placeholder shows `30` while the target text beside it shows `30:00`.
+
+## M9: Done this week: done 2026-11-28
+Spec: SPEC-v0.2.md → M9 (owner request in chat, 2026-11-28; written by the agent and not yet separately approved).
+- Commits: 5c23ab7, 2c61c2b
+- Review rounds: 2; final verdict PASS
+- Decisions:
+  - The checkmark is a read-only status box at the card's right edge, after Edit. It is checked when the routine's latest completion falls between this week's Sunday and today, by calendar date in the injected Clock's zone.
+  - A completion dated after today (e.g. after a clock change) doesn't count as this week.
+  - Nothing is stored; the box is re-derived whenever the Routines state recomputes.
+  - Taps on the box are swallowed by a 48dp area around it so they don't reach the card and start a workout.
+- Non-blocking reviewer notes:
+  - If the Routines screen stays open from Saturday night into Sunday, the box stays checked until the screen updates or is reopened (same as the M7 label).
+  - The card's ripple may flash briefly when the box is tapped; check on the device.
