@@ -72,6 +72,8 @@ fun FinishDestination(
         onDurationStep = viewModel::onDurationStep,
         onDistanceChange = viewModel::onDistanceChange,
         onDistanceStep = viewModel::onDistanceStep,
+        onInclineChange = viewModel::onInclineChange,
+        onInclineStep = viewModel::onInclineStep,
         onNotesChange = viewModel::onNotesChange,
         onSave = viewModel::onSave,
     )
@@ -92,6 +94,8 @@ fun FinishScreen(
     onDurationStep: (String, Int) -> Unit,
     onDistanceChange: (String, Double) -> Unit,
     onDistanceStep: (String, Int) -> Unit,
+    onInclineChange: (String, Double) -> Unit,
+    onInclineStep: (String, Int) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -157,7 +161,15 @@ fun FinishScreen(
                             modifier = Modifier.padding(top = 8.dp),
                         )
                         if (item.kind == ExerciseKind.CARDIO) {
-                            CardioNextTime(item, onDurationChange, onDurationStep, onDistanceChange, onDistanceStep)
+                            CardioNextTime(
+                                item,
+                                onDurationChange,
+                                onDurationStep,
+                                onDistanceChange,
+                                onDistanceStep,
+                                onInclineChange,
+                                onInclineStep,
+                            )
                         } else {
                             LabeledStepper("Sets") {
                                 NumberStepper(
@@ -227,6 +239,8 @@ private fun CardioNextTime(
     onDurationStep: (String, Int) -> Unit,
     onDistanceChange: (String, Double) -> Unit,
     onDistanceStep: (String, Int) -> Unit,
+    onInclineChange: (String, Double) -> Unit,
+    onInclineStep: (String, Int) -> Unit,
 ) {
     LabeledStepper("Time (min)") {
         NumberStepper(
@@ -247,6 +261,17 @@ private fun CardioNextTime(
             onValue = { onDistanceChange(item.exerciseId, it) },
             onMinus = { onDistanceStep(item.exerciseId, -1) },
             onPlus = { onDistanceStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    LabeledStepper("Incline (%)") {
+        NumberStepper(
+            value = Cardio.formatIncline(item.incline),
+            keyboardType = KeyboardType.Decimal,
+            parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { onInclineChange(item.exerciseId, it) },
+            onMinus = { onInclineStep(item.exerciseId, -1) },
+            onPlus = { onInclineStep(item.exerciseId, 1) },
             modifier = Modifier.weight(1f),
         )
     }

@@ -24,6 +24,8 @@ data class Exercise(
     val targetDurationSec: Int = 0,
     /** Miles. */
     val targetDistance: Double = 0.0,
+    /** Percent. */
+    val targetIncline: Double = 0.0,
 )
 
 /** A routine to create, e.g. from the seed file. */
@@ -40,4 +42,6 @@ data class NewExercise(
     val kind: ExerciseKind = ExerciseKind.WEIGHTS,
     val targetDurationSec: Int = 0,
     val targetDistance: Double = 0.0,
+    /** Percent. */
+    val targetIncline: Double = 0.0,
 )

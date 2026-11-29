@@ -64,6 +64,7 @@ class RoomRoutineRepository(
                         kind = exercise.kind.name,
                         targetDurationSec = exercise.targetDurationSec.coerceAtLeast(0),
                         targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
+                        targetIncline = Cardio.normalizeIncline(exercise.targetIncline),
                         createdAt = now,
                         updatedAt = now,
                     )
@@ -124,6 +125,7 @@ class RoomRoutineRepository(
                         kind = exercise.kind.name,
                         targetDurationSec = exercise.targetDurationSec,
                         targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
+                        targetIncline = Cardio.normalizeIncline(exercise.targetIncline),
                     )
                     if (updated != current) changed += updated.copy(updatedAt = now)
                 }
@@ -167,6 +169,7 @@ class RoomRoutineRepository(
         kind = draft.kind.name,
         targetDurationSec = draft.targetDurationSec,
         targetDistance = Cardio.normalizeDistance(draft.targetDistance),
+        targetIncline = Cardio.normalizeIncline(draft.targetIncline),
         createdAt = now,
         updatedAt = now,
     )

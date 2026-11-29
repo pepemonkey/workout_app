@@ -39,6 +39,8 @@ data class ExerciseEntity(
     @ColumnInfo(defaultValue = "0") val targetDurationSec: Int = 0,
     /** Cardio target distance, miles. */
     @ColumnInfo(defaultValue = "0") val targetDistance: Double = 0.0,
+    /** Cardio target incline, percent (schema v4). */
+    @ColumnInfo(defaultValue = "0") val targetIncline: Double = 0.0,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
@@ -118,6 +120,10 @@ data class SessionSetEntity(
     val durationSec: Int? = null,
     /** Cardio distance actually done, miles; null = not logged yet. */
     val distance: Double? = null,
+    /** Cardio incline set for this entry (schema v4). */
+    @ColumnInfo(defaultValue = "0") val targetIncline: Double = 0.0,
+    /** Cardio incline actually used, percent; null = not logged yet. */
+    val incline: Double? = null,
     val completed: Boolean,
     val createdAt: Long,
     val updatedAt: Long,

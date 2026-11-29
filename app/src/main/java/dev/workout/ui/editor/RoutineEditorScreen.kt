@@ -245,6 +245,17 @@ private fun ExerciseCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Labeled("Incline (%)") {
+                    NumberStepper(
+                        value = Cardio.formatIncline(row.incline),
+                        keyboardType = KeyboardType.Decimal,
+                        parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+                        onValue = { vm.onInclineChange(row.key, it) },
+                        onMinus = { vm.onInclineStep(row.key, -1) },
+                        onPlus = { vm.onInclineStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             } else if (editable) {
                 Labeled("Sets") {
                     NumberStepper(
@@ -283,7 +294,8 @@ private fun ExerciseCard(
                 Text(
                     if (row.kind == ExerciseKind.CARDIO) {
                         "Cardio · ${Cardio.formatTime(row.durationSec)}" +
-                            (if (row.distance > 0.0) " · ${Cardio.formatDistanceWithUnit(row.distance)}" else "")
+                            (if (row.distance > 0.0) " · ${Cardio.formatDistanceWithUnit(row.distance)}" else "") +
+                            (if (row.incline > 0.0) " · ${Cardio.formatInclineWithUnit(row.incline)}" else "")
                     } else {
                         "${row.sets} × ${row.reps} × ${Weight.format(row.weight)}"
                     },

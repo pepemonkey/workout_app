@@ -42,6 +42,8 @@ data class ExerciseRow(
     val durationSec: Int = 0,
     /** Cardio target distance, miles. */
     val distance: Double = 0.0,
+    /** Cardio target incline, percent. */
+    val incline: Double = 0.0,
 )
 
 data class RoutineEditorUiState(
@@ -114,6 +116,7 @@ class RoutineEditorViewModel(
                 kind = it.kind,
                 durationSec = it.targetDurationSec,
                 distance = it.targetDistance,
+                incline = it.targetIncline,
             )
         }
         original = draftOf(routine.name, rows)
@@ -157,6 +160,12 @@ class RoutineEditorViewModel(
 
     fun onDistanceStep(key: String, steps: Int) =
         editRow(key) { it.copy(distance = Cardio.normalizeDistance(it.distance + steps * Cardio.DISTANCE_STEP)) }
+
+    fun onInclineChange(key: String, incline: Double) =
+        editRow(key) { it.copy(incline = Cardio.normalizeIncline(incline)) }
+
+    fun onInclineStep(key: String, steps: Int) =
+        editRow(key) { it.copy(incline = Cardio.normalizeIncline(it.incline + steps * Cardio.INCLINE_STEP)) }
 
     /** Appends a blank exercise with default targets: 3 sets of 10 at 0 lb. */
     fun onAddExercise() = edit { state ->
@@ -301,7 +310,9 @@ class RoutineEditorViewModel(
     private fun draftOf(name: String, rows: List<ExerciseRow>) = RoutineDraft(
         name = name,
         exercises = rows.map {
-            ExerciseDraft(it.id, it.name, it.sets, it.reps, it.weight, it.kind, it.durationSec, it.distance)
+            ExerciseDraft(
+                it.id, it.name, it.sets, it.reps, it.weight, it.kind, it.durationSec, it.distance, it.incline,
+            )
         },
     )
 

@@ -53,4 +53,16 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/**
+ * v3 → v4: cardio incline, in percent. Same approach as v2 → v3: plain ADD COLUMN with defaults, so
+ * existing rows get zero incline targets and an unlogged incline.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercise` ADD COLUMN `targetIncline` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `session_set` ADD COLUMN `targetIncline` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `session_set` ADD COLUMN `incline` REAL")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

@@ -157,6 +157,58 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate3To4KeepsCardioDataAndAddsZeroIncline() = runTest {
+        createDatabase(3) { db ->
+            db.execSQL("INSERT INTO routine VALUES ('r1', 'Cardio', 0, 100, 100, NULL)")
+            db.execSQL(
+                "INSERT INTO exercise (id, routineId, name, sortOrder, targetSets, targetReps, targetWeight, kind, " +
+                    "targetDurationSec, targetDistance, createdAt, updatedAt, deletedAt) " +
+                    "VALUES ('e1', 'r1', 'Run', 0, 1, 0, 0.0, 'CARDIO', 1800, 3.0, 100, 100, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session VALUES ('s1', 'r1', 'Cardio', 'COMPLETED', 1000, 2000, " +
+                    "'America/Chicago', NULL, 1000, 2000, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session_exercise (id, sessionId, exerciseId, exerciseName, sortOrder, kind, createdAt, " +
+                    "updatedAt, deletedAt) VALUES ('se1', 's1', 'e1', 'Run', 0, 'CARDIO', 1000, 1000, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session_set (id, sessionExerciseId, setNumber, reps, weight, targetReps, targetWeight, " +
+                    "completed, createdAt, updatedAt, deletedAt, targetDurationSec, targetDistance, durationSec, " +
+                    "distance) VALUES ('set1', 'se1', 1, NULL, NULL, 0, 0.0, 1, 1000, 1500, NULL, 1800, 3.0, 1710, 3.1)",
+            )
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val exercise = db.rawRow("exercise", "e1")
+            assertEquals("CARDIO", exercise["kind"])
+            assertEquals(1800L, exercise["targetDurationSec"])
+            assertEquals(0.0, (exercise["targetIncline"] as Number).toDouble(), 0.0)
+            assertEquals(100L, exercise.updatedAt)
+
+            val set1 = db.rawRow("session_set", "set1")
+            assertEquals(1710L, set1["durationSec"])
+            assertEquals(3.1, set1["distance"])
+            assertEquals(0.0, (set1["targetIncline"] as Number).toDouble(), 0.0)
+            assertEquals(null, set1["incline"])
+            assertEquals(1500L, set1.updatedAt)
+
+            val session = RoomSessionRepository(db, MutableClock()).getSession("s1")!!
+            val entry = session.exercises.single().sets.single()
+            assertEquals(1710, entry.durationSec)
+            assertEquals(null, entry.incline)
+            assertEquals(0.0, RoomRoutineRepository(db, MutableClock()).getRoutine("r1")!!.exercises.single().targetIncline, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
     /** Creates the database exactly as the exported schema [version] describes it, then runs [fill]. */
     private fun createDatabase(version: Int, fill: (SupportSQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(schemaFile(version).readText()).jsonObject["database"]!!.jsonObject

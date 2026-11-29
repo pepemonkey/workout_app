@@ -22,6 +22,7 @@ fun ExerciseEntity.toDomain(): Exercise = Exercise(
     kind = ExerciseKind.valueOf(kind),
     targetDurationSec = targetDurationSec,
     targetDistance = targetDistance,
+    targetIncline = targetIncline,
 )
 
 fun RoutineEntity.toDomain(exercises: List<ExerciseEntity>): Routine = Routine(
@@ -44,6 +45,8 @@ fun SessionSetEntity.toDomain(): SessionSet = SessionSet(
     targetDistance = targetDistance,
     durationSec = durationSec,
     distance = distance,
+    targetIncline = targetIncline,
+    incline = incline,
 )
 
 fun SessionExerciseEntity.toDomain(sets: List<SessionSetEntity>): SessionExercise = SessionExercise(

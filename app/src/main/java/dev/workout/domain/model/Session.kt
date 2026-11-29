@@ -53,10 +53,14 @@ data class SessionSet(
     val durationSec: Int? = null,
     /** Cardio distance done, miles; null = not logged yet. */
     val distance: Double? = null,
+    /** Cardio incline plan for this set (zero for weights sets). */
+    val targetIncline: Double = 0.0,
+    /** Cardio incline used, percent; null = not logged yet. */
+    val incline: Double? = null,
 )
 
 /** One of a set's logged ("did") values. */
-enum class LoggedField { REPS, WEIGHT, DURATION, DISTANCE }
+enum class LoggedField { REPS, WEIGHT, DURATION, DISTANCE, INCLINE }
 
 /** A row in the History list. */
 data class SessionSummary(
@@ -78,4 +82,5 @@ data class NextTarget(
     /** Cardio targets; null leaves the stored value as it is. */
     val durationSec: Int? = null,
     val distance: Double? = null,
+    val incline: Double? = null,
 )

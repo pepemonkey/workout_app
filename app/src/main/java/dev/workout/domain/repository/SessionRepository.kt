@@ -42,9 +42,12 @@ interface SessionRepository {
     /** Cardio: the distance actually done, in miles (rounded to 0.01). */
     suspend fun updateSetDistance(setId: String, distance: Double)
 
+    /** Cardio: the incline actually used, in percent (rounded to 0.5). */
+    suspend fun updateSetIncline(setId: String, incline: Double)
+
     /**
-     * Checking a set with no logged values fills them from its target (reps and weight, or time and
-     * distance for cardio); entered values are kept.
+     * Checking a set with no logged values fills them from its target (reps and weight, or time, distance
+     * and incline for cardio); entered values are kept.
      */
     suspend fun setSetCompleted(setId: String, completed: Boolean)
 

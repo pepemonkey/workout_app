@@ -172,3 +172,12 @@ Spec: SPEC-v0.2.md → M9 (owner request in chat, 2026-11-28; written by the age
 - Dark mode gets a dark window theme (`values-night`), so there's no white flash on launch.
 - The ✕/↑/↓ buttons have screen-reader labels; Session's action callbacks are remembered so cards can skip recomposition; unused imports removed.
 - Not changed, on purpose: portrait lock and the read-only checkbox (both in the spec), new dependencies (room-testing, splash screen, Hilt, icons), sealed-model refactor, string resources, and a debug applicationId suffix (it would move your debug-build data to a new app).
+
+## Cardio incline and shared set targets: 2026-11-28 (owner request in chat)
+Request: "for cardio add incline, not just minutes and distance" and "if i have 3 sets of 15, it repeats that on each set row, when it only needs to show up once".
+- Decisions:
+  - Incline is a percent, rounded to 0.5 and at least 0, with ±0.5 steppers. It works like distance: a target on the exercise (editor and Finish "Next time"), copied to the entry when a session starts, and an optional "did" value that checking an empty entry fills from the target.
+  - Schema v4 adds `exercise.targetIncline`, `session_set.targetIncline` (REAL NOT NULL DEFAULT 0) and `session_set.incline` (REAL, null = not logged) with plain ADD COLUMN, so existing data gets a zero target and no logged incline. Migration test builds a real v3 database from `3.json`.
+  - Target and History text leave out a zero incline (`30:00 · 3 mi`); otherwise `30:00 · 3 mi · 12% incline`.
+  - The Session screen's cardio entry is now a target line with the checkbox, then one labeled row each for time, distance and incline. Three steppers didn't fit side by side on the phone.
+  - When every set of a weights exercise has the same target, the Session screen shows "Target: 15 × 135 lb" once under the exercise name and the rows show only the set number. History detail does the same and lists only what was done per set. If any set's target differs, each row shows its own target, as before.

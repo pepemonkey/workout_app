@@ -141,6 +141,15 @@ fun HistoryDetailScreen(state: HistoryDetailUiState, onBack: () -> Unit) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
+                            // A target shared by every set is shown once, not after each set.
+                            val sharedTarget = SetText.sharedTargetLabel(exercise)
+                            sharedTarget?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (exercise.sets.isEmpty()) {
                                 Text("No sets", style = MaterialTheme.typography.bodyMedium)
                             }
@@ -151,7 +160,11 @@ fun HistoryDetailScreen(state: HistoryDetailUiState, onBack: () -> Unit) {
                                 ) {
                                     Text("${set.setNumber}", modifier = Modifier.width(28.dp))
                                     Text(
-                                        SetText.didWithTarget(set, exercise.kind),
+                                        if (sharedTarget == null) {
+                                            SetText.didWithTarget(set, exercise.kind)
+                                        } else {
+                                            SetText.did(set, exercise.kind)
+                                        },
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(

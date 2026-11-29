@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -80,6 +81,8 @@ fun SessionDestination(
             onDurationStep = viewModel::onDurationStep,
             onDistanceChange = viewModel::onDistanceChange,
             onDistanceStep = viewModel::onDistanceStep,
+            onInclineChange = viewModel::onInclineChange,
+            onInclineStep = viewModel::onInclineStep,
             onCheckedChange = viewModel::onCheckedChange,
             onAddSet = viewModel::onAddSet,
             onRemoveSet = viewModel::onRemoveSet,
@@ -102,6 +105,8 @@ class SessionActions(
     val onDurationStep: (setId: String, steps: Int) -> Unit,
     val onDistanceChange: (setId: String, distance: Double) -> Unit,
     val onDistanceStep: (setId: String, steps: Int) -> Unit,
+    val onInclineChange: (setId: String, incline: Double) -> Unit,
+    val onInclineStep: (setId: String, steps: Int) -> Unit,
     val onCheckedChange: (setId: String, checked: Boolean) -> Unit,
     val onAddSet: (sessionExerciseId: String) -> Unit,
     val onRemoveSet: (setId: String) -> Unit,
@@ -195,28 +200,22 @@ private fun ExerciseCard(exercise: SessionExercise, actions: SessionActions) {
                     )
                 }
             }
+            // When every set has the same target it's shown once here, not on each row.
+            val sharedTarget = SetText.sharedTargetLabel(exercise)
             if (exercise.kind == ExerciseKind.CARDIO) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HeaderText("Target", Modifier.width(CARDIO_TARGET_COLUMN))
-                    HeaderText("Did time", Modifier.weight(1.2f))
-                    HeaderText("Did mi", Modifier.weight(1f))
-                    Box(Modifier.width(40.dp))
-                }
-                exercise.sets.forEach { set -> CardioRow(set, actions) }
+                exercise.sets.forEach { set -> CardioEntry(set, actions) }
             } else {
+                sharedTarget?.let { TargetLine(it) }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 8.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HeaderText("Set · target", Modifier.width(SET_COLUMN))
+                    HeaderText(if (sharedTarget == null) "Set · target" else "Set", Modifier.width(SET_COLUMN))
                     HeaderText("Did reps", Modifier.weight(1f))
                     HeaderText("Did lb", Modifier.weight(1.2f))
                     Box(Modifier.width(80.dp))
                 }
-                exercise.sets.forEach { set -> SetRow(set, actions) }
+                exercise.sets.forEach { set -> SetRow(set, showTarget = sharedTarget == null, actions) }
                 TextButton(onClick = { actions.onAddSet(exercise.id) }) { Text("+ Add set") }
             }
         }
@@ -235,18 +234,31 @@ private fun HeaderText(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SetRow(set: SessionSet, actions: SessionActions) {
+private fun TargetLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier.padding(horizontal = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** [showTarget] is false when the exercise's shared target is already shown above the rows. */
+@Composable
+private fun SetRow(set: SessionSet, showTarget: Boolean, actions: SessionActions) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(SET_COLUMN), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${set.setNumber}", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                SetText.target(set),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (showTarget) {
+                Text(
+                    SetText.target(set),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         NumberStepper(
             value = set.reps?.toString().orEmpty(),
@@ -283,20 +295,21 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
     }
 }
 
-/** The single time-and-distance entry of a cardio exercise. No add or remove. */
+/**
+ * The single entry of a cardio exercise: its target and checkbox, then one labeled row each for the
+ * time, distance and incline done. No add or remove.
+ */
 @Composable
-private fun CardioRow(set: SessionSet, actions: SessionActions) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            SetText.target(set, ExerciseKind.CARDIO),
-            modifier = Modifier.width(CARDIO_TARGET_COLUMN),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun CardioEntry(set: SessionSet, actions: SessionActions) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TargetLine("Target: ${SetText.target(set, ExerciseKind.CARDIO)}", Modifier.weight(1f))
+        Checkbox(
+            checked = set.completed,
+            onCheckedChange = { actions.onCheckedChange(set.id, it) },
+            modifier = Modifier.size(40.dp).semantics { contentDescription = "Done" },
         )
+    }
+    CardioField("Did time") {
         NumberStepper(
             value = set.durationSec?.let(Cardio::formatTimeField).orEmpty(),
             keyboardType = KeyboardType.Ascii,
@@ -304,10 +317,12 @@ private fun CardioRow(set: SessionSet, actions: SessionActions) {
             onValue = { actions.onDurationChange(set.id, it) },
             onMinus = { actions.onDurationStep(set.id, -1) },
             onPlus = { actions.onDurationStep(set.id, 1) },
-            modifier = Modifier.weight(1.2f),
+            modifier = Modifier.weight(1f),
             placeholder = Cardio.formatTimeField(set.targetDurationSec),
             onClear = { actions.onClear(set.id, LoggedField.DURATION) },
         )
+    }
+    CardioField("Did mi") {
         NumberStepper(
             value = set.distance?.let(Cardio::formatDistance).orEmpty(),
             keyboardType = KeyboardType.Decimal,
@@ -319,13 +334,37 @@ private fun CardioRow(set: SessionSet, actions: SessionActions) {
             placeholder = Cardio.formatDistance(set.targetDistance),
             onClear = { actions.onClear(set.id, LoggedField.DISTANCE) },
         )
-        Checkbox(
-            checked = set.completed,
-            onCheckedChange = { actions.onCheckedChange(set.id, it) },
-            modifier = Modifier.size(40.dp),
+    }
+    CardioField("Did incline %") {
+        NumberStepper(
+            value = set.incline?.let(Cardio::formatIncline).orEmpty(),
+            keyboardType = KeyboardType.Decimal,
+            parse = { it.toDoubleOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { actions.onInclineChange(set.id, it) },
+            onMinus = { actions.onInclineStep(set.id, -1) },
+            onPlus = { actions.onInclineStep(set.id, 1) },
+            modifier = Modifier.weight(1f),
+            placeholder = Cardio.formatIncline(set.targetIncline),
+            onClear = { actions.onClear(set.id, LoggedField.INCLINE) },
         )
     }
 }
 
+@Composable
+private fun CardioField(label: String, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.width(CARDIO_LABEL_COLUMN),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        content()
+    }
+}
+
 private val SET_COLUMN = 56.dp
-private val CARDIO_TARGET_COLUMN = 64.dp
+private val CARDIO_LABEL_COLUMN = 96.dp

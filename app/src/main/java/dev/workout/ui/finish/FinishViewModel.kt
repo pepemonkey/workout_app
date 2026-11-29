@@ -46,6 +46,8 @@ data class FinishItem(
     val durationSec: Int = 0,
     /** Cardio "Next time" distance, miles. */
     val distance: Double = 0.0,
+    /** Cardio "Next time" incline, percent. */
+    val incline: Double = 0.0,
 )
 
 data class FinishUiState(
@@ -109,6 +111,7 @@ class FinishViewModel(
                 kind = sessionExercise.kind,
                 durationSec = current.targetDurationSec,
                 distance = current.targetDistance,
+                incline = current.targetIncline,
             ).let { item -> restored[item.exerciseId]?.applyTo(item) ?: item }
         }
         _uiState.update {
@@ -161,6 +164,14 @@ class FinishViewModel(
         it.copy(distance = Cardio.normalizeDistance(it.distance + steps * Cardio.DISTANCE_STEP))
     }
 
+    fun onInclineChange(exerciseId: String, incline: Double) = updateItem(exerciseId) {
+        it.copy(incline = Cardio.normalizeIncline(incline))
+    }
+
+    fun onInclineStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(incline = Cardio.normalizeIncline(it.incline + steps * Cardio.INCLINE_STEP))
+    }
+
     fun onNotesChange(notes: String) {
         _uiState.update { it.copy(notes = notes) }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -177,7 +188,7 @@ class FinishViewModel(
         _uiState.update { it.copy(saving = true, error = null) }
         val targets = state.items.map {
             if (it.kind == ExerciseKind.CARDIO) {
-                NextTarget(it.exerciseId, it.sets, it.reps, it.weight, it.durationSec, it.distance)
+                NextTarget(it.exerciseId, it.sets, it.reps, it.weight, it.durationSec, it.distance, it.incline)
             } else {
                 NextTarget(it.exerciseId, it.sets, it.reps, it.weight)
             }
@@ -226,12 +237,21 @@ class FinishViewModel(
         val weight: Double,
         val durationSec: Int,
         val distance: Double,
+        val incline: Double = 0.0,
     ) {
         fun applyTo(item: FinishItem) =
-            item.copy(sets = sets, reps = reps, weight = weight, durationSec = durationSec, distance = distance)
+            item.copy(
+                sets = sets,
+                reps = reps,
+                weight = weight,
+                durationSec = durationSec,
+                distance = distance,
+                incline = incline,
+            )
 
         companion object {
-            fun of(item: FinishItem) = SavedTarget(item.sets, item.reps, item.weight, item.durationSec, item.distance)
+            fun of(item: FinishItem) =
+                SavedTarget(item.sets, item.reps, item.weight, item.durationSec, item.distance, item.incline)
         }
     }
 

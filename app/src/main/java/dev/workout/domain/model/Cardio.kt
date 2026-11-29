@@ -3,10 +3,13 @@ package dev.workout.domain.model
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Weights: sets × reps × weight. Cardio: one entry of time and distance. */
+/** Weights: sets × reps × weight. Cardio: one entry of time, distance and incline. */
 enum class ExerciseKind { WEIGHTS, CARDIO }
 
-/** Cardio time (whole seconds) and distance (miles). All parsing, rounding and formatting lives here. */
+/**
+ * Cardio time (whole seconds), distance (miles) and incline (percent). All parsing, rounding and
+ * formatting lives here.
+ */
 object Cardio {
     /** Time stepper increment: one minute. */
     const val TIME_STEP_SEC: Int = 60
@@ -57,6 +60,20 @@ object Cardio {
     /** "3", "3.1", "13.11", without a unit. */
     fun formatDistance(miles: Double): String =
         BigDecimal.valueOf(normalizeDistance(miles)).stripTrailingZeros().toPlainString()
+
+    /** Incline stepper increment, in percent. */
+    const val INCLINE_STEP: Double = 0.5
+
+    /** Rounds to the nearest 0.5% and clamps at zero. */
+    fun normalizeIncline(percent: Double): Double =
+        if (percent.isNaN() || percent.isInfinite() || percent <= 0.0) 0.0 else Math.round(percent * 2) / 2.0
+
+    /** "2", "2.5", without a unit. */
+    fun formatIncline(percent: Double): String =
+        BigDecimal.valueOf(normalizeIncline(percent)).stripTrailingZeros().toPlainString()
+
+    /** "2.5% incline". */
+    fun formatInclineWithUnit(percent: Double): String = "${formatIncline(percent)}% incline"
 
     /** "3.1 mi". */
     fun formatDistanceWithUnit(miles: Double): String = "${formatDistance(miles)} mi"

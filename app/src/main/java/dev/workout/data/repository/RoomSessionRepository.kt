@@ -99,7 +99,7 @@ class RoomSessionRepository(
             dao.insertSets(
                 exercises.zip(sessionExercises).flatMap { (exercise, sessionExercise) ->
                     val cardio = exercise.kind == ExerciseKind.CARDIO.name
-                    // A cardio exercise is one entry of time and distance; weights get targetSets rows.
+                    // A cardio exercise is one entry of time, distance and incline; weights get targetSets rows.
                     (1..(if (cardio) 1 else exercise.targetSets)).map { setNumber ->
                         SessionSetEntity(
                             id = newId(),
@@ -111,6 +111,7 @@ class RoomSessionRepository(
                             targetWeight = if (cardio) 0.0 else exercise.targetWeight,
                             targetDurationSec = if (cardio) exercise.targetDurationSec else 0,
                             targetDistance = if (cardio) exercise.targetDistance else 0.0,
+                            targetIncline = if (cardio) exercise.targetIncline else 0.0,
                             completed = false,
                             createdAt = now,
                             updatedAt = now,
@@ -165,6 +166,7 @@ class RoomSessionRepository(
                 LoggedField.WEIGHT -> error("handled above")
                 LoggedField.DURATION -> set.copy(durationSec = null)
                 LoggedField.DISTANCE -> set.copy(distance = null)
+                LoggedField.INCLINE -> set.copy(incline = null)
             }
             if (cleared == set) return@withTransaction
             dao.updateSets(listOf(cleared.copy(updatedAt = clock.millis())))
@@ -189,6 +191,15 @@ class RoomSessionRepository(
         }
     }
 
+    override suspend fun updateSetIncline(setId: String, incline: Double) {
+        val normalized = Cardio.normalizeIncline(incline)
+        db.withTransaction {
+            val set = editableSet(setId)
+            if (set.incline == normalized) return@withTransaction
+            dao.updateSets(listOf(set.copy(incline = normalized, updatedAt = clock.millis())))
+        }
+    }
+
     override suspend fun setSetCompleted(setId: String, completed: Boolean) {
         db.withTransaction {
             val set = editableSet(setId)
@@ -201,6 +212,7 @@ class RoomSessionRepository(
                     completed = true,
                     durationSec = set.durationSec ?: set.targetDurationSec,
                     distance = set.distance ?: set.targetDistance,
+                    incline = set.incline ?: set.targetIncline,
                 )
             } else if (completed) {
                 set.copy(
@@ -313,6 +325,7 @@ class RoomSessionRepository(
                     targetWeight = Weight.normalize(target.weight),
                     targetDurationSec = target.durationSec ?: exercise.targetDurationSec,
                     targetDistance = target.distance?.let(Cardio::normalizeDistance) ?: exercise.targetDistance,
+                    targetIncline = target.incline?.let(Cardio::normalizeIncline) ?: exercise.targetIncline,
                 )
                 // Only targets that actually changed are written.
                 if (updated != exercise) routineDao.updateExercise(updated.copy(updatedAt = now))

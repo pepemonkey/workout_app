@@ -15,6 +15,7 @@ data class RoutineDraft(
         if (exercises.any { it.targetWeight.isNaN() || it.targetWeight < 0 }) add("Weight can't be negative.")
         if (exercises.any { it.targetDurationSec < 0 }) add("Time can't be negative.")
         if (exercises.any { it.targetDistance.isNaN() || it.targetDistance < 0 }) add("Distance can't be negative.")
+        if (exercises.any { it.targetIncline.isNaN() || it.targetIncline < 0 }) add("Incline can't be negative.")
     }
 
     val isValid: Boolean get() = problems().isEmpty()
@@ -36,4 +37,6 @@ data class ExerciseDraft(
     val targetDurationSec: Int = 0,
     /** Cardio target distance, miles. */
     val targetDistance: Double = 0.0,
+    /** Cardio target incline, percent. */
+    val targetIncline: Double = 0.0,
 )

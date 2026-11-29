@@ -116,6 +116,17 @@ class SessionViewModel(
         repository.updateSetDistance(setId, Cardio.normalizeDistance(base + steps * Cardio.DISTANCE_STEP))
     }
 
+    fun onInclineChange(setId: String, incline: Double) = write {
+        repository.updateSetIncline(setId, Cardio.normalizeIncline(incline))
+    }
+
+    /** Steps the incline by 0.5%, starting from the target when nothing is logged. */
+    fun onInclineStep(setId: String, steps: Int) = write {
+        val set = currentSet(setId) ?: return@write
+        val base = set.incline ?: set.targetIncline
+        repository.updateSetIncline(setId, Cardio.normalizeIncline(base + steps * Cardio.INCLINE_STEP))
+    }
+
     fun onCheckedChange(setId: String, checked: Boolean) = write {
         repository.setSetCompleted(setId, checked)
     }
