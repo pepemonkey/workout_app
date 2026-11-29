@@ -29,7 +29,16 @@ private fun appContainer(): AppContainer = (LocalContext.current.applicationCont
 fun AppNavHost() {
     val navController = rememberNavController()
     val container = appContainer()
-    NavHost(navController = navController, startDestination = RoutinesRoute) {
+    NavHost(
+        navController = navController,
+        startDestination = RoutinesRoute,
+        enterTransition = NavTransitions.enter,
+        exitTransition = NavTransitions.exit,
+        popEnterTransition = NavTransitions.popEnter,
+        popExitTransition = NavTransitions.popExit,
+        predictivePopEnterTransition = NavTransitions.predictivePopEnter,
+        predictivePopExitTransition = NavTransitions.predictivePopExit,
+    ) {
         composable<RoutinesRoute> {
             RoutinesDestination(
                 viewModel = viewModel(factory = RoutinesViewModel.factory(container)),
