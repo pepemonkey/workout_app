@@ -8,6 +8,7 @@ import dev.workout.data.local.SessionSetEntity
 import dev.workout.data.local.toDomain
 import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseKind
+import dev.workout.domain.model.LoggedField
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.Session
 import dev.workout.domain.model.SessionStatus
@@ -143,6 +144,20 @@ class RoomSessionRepository(
                 .filter { it.weight != normalized }
                 .map { it.copy(weight = normalized, updatedAt = now) }
             if (changed.isNotEmpty()) dao.updateSets(changed)
+        }
+    }
+
+    override suspend fun clearSetValue(setId: String, field: LoggedField) {
+        db.withTransaction {
+            val set = editableSet(setId)
+            val cleared = when (field) {
+                LoggedField.REPS -> set.copy(reps = null)
+                LoggedField.WEIGHT -> set.copy(weight = null)
+                LoggedField.DURATION -> set.copy(durationSec = null)
+                LoggedField.DISTANCE -> set.copy(distance = null)
+            }
+            if (cleared == set) return@withTransaction
+            dao.updateSets(listOf(cleared.copy(updatedAt = clock.millis())))
         }
     }
 

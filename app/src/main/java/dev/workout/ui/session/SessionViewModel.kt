@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.workout.AppContainer
 import dev.workout.domain.model.Cardio
+import dev.workout.domain.model.LoggedField
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.SessionStatus
@@ -87,6 +88,11 @@ class SessionViewModel(
     fun onWeightStep(setId: String, steps: Int) = write {
         val set = currentSet(setId) ?: return@write
         repository.updateSetWeight(setId, Weight.normalize((set.weight ?: set.targetWeight) + steps * Weight.STEP))
+    }
+
+    /** The did-field was emptied: back to "not logged". */
+    fun onClear(setId: String, field: LoggedField) = write {
+        repository.clearSetValue(setId, field)
     }
 
     fun onDurationChange(setId: String, durationSec: Int) = write {

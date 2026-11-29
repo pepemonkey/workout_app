@@ -14,6 +14,7 @@ import dev.workout.domain.model.Weight
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -182,6 +183,14 @@ class FinishViewModel(
                     _uiState.update { it.copy(saving = false, exitToRoutines = true) }
                 } catch (e: IllegalArgumentException) {
                     _uiState.update { it.copy(saving = false, error = "Couldn't save this workout.") }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Anything unexpected (e.g. a disk error). The save is one transaction, so nothing
+                    // was half-written; the workout stays in progress and Save can be tried again.
+                    _uiState.update {
+                        it.copy(saving = false, error = "Couldn't save this workout. Try again.")
+                    }
                 }
             }
         }

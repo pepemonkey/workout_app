@@ -1,5 +1,6 @@
 package dev.workout.domain.repository
 
+import dev.workout.domain.model.LoggedField
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.Session
 import dev.workout.domain.model.SessionSummary
@@ -28,6 +29,12 @@ interface SessionRepository {
 
     /** Sets the weight and carries it down to the later unchecked sets of the same exercise. */
     suspend fun updateSetWeight(setId: String, weight: Double)
+
+    /**
+     * Sets one logged value back to "not logged" (null). Only that set changes; nothing is carried down,
+     * and the checkbox is left as it is.
+     */
+    suspend fun clearSetValue(setId: String, field: LoggedField)
 
     /** Cardio: the time actually done, in whole seconds. */
     suspend fun updateSetDuration(setId: String, durationSec: Int)

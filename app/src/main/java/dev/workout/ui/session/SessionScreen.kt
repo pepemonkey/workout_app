@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseKind
+import dev.workout.domain.model.LoggedField
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.Weight
@@ -82,6 +83,7 @@ fun SessionDestination(
             onRepsStep = viewModel::onRepsStep,
             onWeightChange = viewModel::onWeightChange,
             onWeightStep = viewModel::onWeightStep,
+            onClear = viewModel::onClear,
             onDurationChange = viewModel::onDurationChange,
             onDurationStep = viewModel::onDurationStep,
             onDistanceChange = viewModel::onDistanceChange,
@@ -102,6 +104,7 @@ class SessionActions(
     val onRepsStep: (setId: String, delta: Int) -> Unit,
     val onWeightChange: (setId: String, weight: Double) -> Unit,
     val onWeightStep: (setId: String, steps: Int) -> Unit,
+    val onClear: (setId: String, field: LoggedField) -> Unit,
     val onDurationChange: (setId: String, durationSec: Int) -> Unit,
     val onDurationStep: (setId: String, steps: Int) -> Unit,
     val onDistanceChange: (setId: String, distance: Double) -> Unit,
@@ -261,6 +264,7 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
             onPlus = { actions.onRepsStep(set.id, 1) },
             modifier = Modifier.weight(1f),
             placeholder = set.targetReps.toString(),
+            onClear = { actions.onClear(set.id, LoggedField.REPS) },
         )
         NumberStepper(
             value = set.weight?.let(Weight::formatNumber).orEmpty(),
@@ -271,6 +275,7 @@ private fun SetRow(set: SessionSet, actions: SessionActions) {
             onPlus = { actions.onWeightStep(set.id, 1) },
             modifier = Modifier.weight(1.2f),
             placeholder = Weight.formatNumber(set.targetWeight),
+            onClear = { actions.onClear(set.id, LoggedField.WEIGHT) },
         )
         Checkbox(
             checked = set.completed,
@@ -308,6 +313,7 @@ private fun CardioRow(set: SessionSet, actions: SessionActions) {
             onPlus = { actions.onDurationStep(set.id, 1) },
             modifier = Modifier.weight(1.2f),
             placeholder = Cardio.formatTimeField(set.targetDurationSec),
+            onClear = { actions.onClear(set.id, LoggedField.DURATION) },
         )
         NumberStepper(
             value = set.distance?.let(Cardio::formatDistance).orEmpty(),
@@ -318,6 +324,7 @@ private fun CardioRow(set: SessionSet, actions: SessionActions) {
             onPlus = { actions.onDistanceStep(set.id, 1) },
             modifier = Modifier.weight(1f),
             placeholder = Cardio.formatDistance(set.targetDistance),
+            onClear = { actions.onClear(set.id, LoggedField.DISTANCE) },
         )
         Checkbox(
             checked = set.completed,

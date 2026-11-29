@@ -55,6 +55,9 @@ data class SessionSet(
     val distance: Double? = null,
 )
 
+/** One of a set's logged ("did") values. */
+enum class LoggedField { REPS, WEIGHT, DURATION, DISTANCE }
+
 /** A row in the History list. */
 data class SessionSummary(
     val id: String,

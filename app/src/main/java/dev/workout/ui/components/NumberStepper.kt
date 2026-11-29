@@ -44,6 +44,8 @@ fun <T> NumberStepper(
     modifier: Modifier = Modifier,
     /** Shown faintly while the field is empty. */
     placeholder: String? = null,
+    /** Called when the field is emptied. Without it, an empty field just resets on focus loss. */
+    onClear: (() -> Unit)? = null,
 ) {
     var text by remember(value) { mutableStateOf(value) }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -52,7 +54,7 @@ fun <T> NumberStepper(
             value = text,
             onValueChange = { new ->
                 text = new
-                parse(new)?.let(onValue)
+                if (new.isBlank() && onClear != null) onClear() else parse(new)?.let(onValue)
             },
             singleLine = true,
             textStyle = TextStyle(

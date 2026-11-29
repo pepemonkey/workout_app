@@ -15,6 +15,7 @@ import dev.workout.domain.repository.RoutineInUseException
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionRepository
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,6 +188,11 @@ class RoutineEditorViewModel(
                 }
             } catch (e: IllegalArgumentException) {
                 _uiState.update { it.copy(saving = false, error = "Couldn't save: ${e.message}") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Unexpected (e.g. a disk error). Save is one transaction, so nothing was half-written.
+                _uiState.update { it.copy(saving = false, error = "Couldn't save this routine. Try again.") }
             }
         }
     }
@@ -230,6 +236,10 @@ class RoutineEditorViewModel(
                 }
             } catch (e: IllegalArgumentException) {
                 _uiState.update { it.copy(saving = false, notFound = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(saving = false, error = "Couldn't delete this routine. Try again.") }
             }
         }
     }

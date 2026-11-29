@@ -157,3 +157,8 @@ Spec: SPEC-v0.2.md → M9 (owner request in chat, 2026-11-28; written by the age
 - Non-blocking reviewer notes:
   - If the Routines screen stays open from Saturday night into Sunday, the box stays checked until the screen updates or is reopened (same as the M7 label).
   - The card's ripple may flash briefly when the box is tapped; check on the device.
+
+## Fixes after M9: 2026-11-28 (owner request in chat)
+- Back navigation slides instead of the library's default predictive-back shrink (dae529e).
+- A logged ("did") field can be emptied back to "not logged". Only that set changes; nothing is carried down and the checkbox is kept.
+- Finish Save and the editor's Save/Delete show an error instead of crashing on an unexpected failure (e.g. a disk error). Each is one transaction, so nothing is half-written, and Save can be retried.
