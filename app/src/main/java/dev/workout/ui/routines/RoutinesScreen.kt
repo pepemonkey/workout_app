@@ -28,6 +28,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -143,19 +146,26 @@ fun RoutinesScreen(
                         }
                         TextButton(onClick = { onEditRoutine(routine.id) }) { Text("Edit") }
                         // Read-only: checked when the routine was finished this week (weeks start Sunday).
-                        Checkbox(
-                            checked = routine.doneThisWeek,
-                            onCheckedChange = null,
+                        // The Box swallows taps so they don't reach the card and start a workout.
+                        Box(
                             modifier = Modifier
-                                .padding(end = 8.dp)
-                                .semantics {
+                                .padding(end = 4.dp)
+                                .minimumInteractiveComponentSize()
+                                .pointerInput(Unit) { detectTapGestures { } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Checkbox(
+                                checked = routine.doneThisWeek,
+                                onCheckedChange = null,
+                                modifier = Modifier.semantics {
                                     contentDescription = if (routine.doneThisWeek) {
                                         "Done this week"
                                     } else {
                                         "Not done this week"
                                     }
                                 },
-                        )
+                            )
+                        }
                     }
                 }
             }
