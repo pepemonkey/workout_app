@@ -67,8 +67,22 @@ class ClearAndSaveErrorTest : DatabaseTest() {
         sessionRepository.clearSetValue(sets[0].id, LoggedField.WEIGHT)
         val cleared = sessionRepository.getSession(session.id)!!.exercises[0].sets
         assertNull(cleared[0].weight)
-        // Nothing is carried down when clearing.
-        assertEquals(listOf(140.0, 140.0), cleared.drop(1).map { it.weight })
+        // Clearing a weight carries down like any other weight edit.
+        assertEquals(listOf(null, null), cleared.drop(1).map { it.weight })
+    }
+
+    @Test
+    fun backspacingAWeightToEmptyLeavesNoPartialValuesOnLaterSets() = runTest {
+        val session = sessionRepository.startSession(mixed().id)
+        val sets = session.exercises[0].sets
+        sessionRepository.setSetCompleted(sets[2].id, true) // checked: never carried into
+        // The field saves on each keystroke: "135" → "13" → "1" → "".
+        listOf(135.0, 13.0, 1.0).forEach { sessionRepository.updateSetWeight(sets[0].id, it) }
+        sessionRepository.clearSetValue(sets[0].id, LoggedField.WEIGHT)
+
+        val after = sessionRepository.getSession(session.id)!!.exercises[0].sets
+        assertEquals(listOf(null, null), after.take(2).map { it.weight })
+        assertEquals(sets[2].targetWeight, after[2].weight!!, 0.0)
     }
 
     @Test

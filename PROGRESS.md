@@ -162,3 +162,13 @@ Spec: SPEC-v0.2.md → M9 (owner request in chat, 2026-11-28; written by the age
 - Back navigation slides instead of the library's default predictive-back shrink (dae529e).
 - A logged ("did") field can be emptied back to "not logged". Only that set changes; nothing is carried down and the checkbox is kept.
 - Finish Save and the editor's Save/Delete show an error instead of crashing on an unexpected failure (e.g. a disk error). Each is one transaction, so nothing is half-written, and Save can be retried.
+
+## Fixes from an external code review: 2026-11-28 (owner request in chat)
+- Clearing a set's did-weight now carries down to later unchecked sets, like any weight edit. Before, backspacing "135" to empty saved 13 and then 1 onto the later sets and left them there. This replaces the earlier "nothing is carried down when clearing" rule.
+- The app clock reads the device's current zone on each call, so a session started after travelling records the right zone (`Clock.systemDefaultZone()` kept the zone from launch).
+- The routine editor draft and the Finish screen's "Next time" values are kept in `SavedStateHandle`, so they survive the process being killed in the background.
+- The repository rejects a "Next time" of 0 sets, matching the UI's minimum of 1.
+- Session, Finish and editor lists no longer double-count the bottom bar above the keyboard (`consumeWindowInsets`).
+- Dark mode gets a dark window theme (`values-night`), so there's no white flash on launch.
+- The ✕/↑/↓ buttons have screen-reader labels; Session's action callbacks are remembered so cards can skip recomposition; unused imports removed.
+- Not changed, on purpose: portrait lock and the read-only checkbox (both in the spec), new dependencies (room-testing, splash screen, Hilt, icons), sealed-model refactor, string resources, and a debug applicationId suffix (it would move your debug-build data to a new app).

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,7 +106,7 @@ private fun RoutineEditorScreen(state: RoutineEditorUiState, vm: RoutineEditorVi
             state.loading -> Centered(padding) { CircularProgressIndicator() }
             state.notFound -> Centered(padding) { Text("This routine isn't available.") }
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().imePadding(),
+                modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding(),
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
@@ -197,9 +200,9 @@ private fun ExerciseCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (editable) {
-                    SmallButton("↑", enabled = !isFirst) { vm.onMoveUp(row.key) }
-                    SmallButton("↓", enabled = !isLast) { vm.onMoveDown(row.key) }
-                    SmallButton("✕") { vm.onRemoveExercise(row.key) }
+                    SmallButton("↑", "Move up", enabled = !isFirst) { vm.onMoveUp(row.key) }
+                    SmallButton("↓", "Move down", enabled = !isLast) { vm.onMoveDown(row.key) }
+                    SmallButton("✕", "Remove exercise") { vm.onRemoveExercise(row.key) }
                 }
             }
             if (editable) {
@@ -304,11 +307,11 @@ private fun Labeled(label: String, content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun SmallButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SmallButton(label: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(40.dp).semantics { contentDescription = description },
         contentPadding = PaddingValues(0.dp),
     ) { Text(label, style = MaterialTheme.typography.titleMedium) }
 }

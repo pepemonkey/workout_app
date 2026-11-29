@@ -8,6 +8,8 @@ import dev.workout.data.seed.SeedLoader
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionRepository
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +19,18 @@ class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
 
     /** Instants are stored as UTC epoch ms; the clock's zone is recorded on each session. */
-    val clock: Clock = Clock.systemDefaultZone()
+    val clock: Clock = DeviceZoneClock
+
+    /**
+     * System time in the device's current zone. `Clock.systemDefaultZone()` would capture the zone once
+     * at startup, so a session started after travelling would record the old zone until a restart.
+     */
+    private object DeviceZoneClock : Clock() {
+        override fun getZone(): ZoneId = ZoneId.systemDefault()
+        override fun withZone(zone: ZoneId): Clock = system(zone)
+        override fun instant(): Instant = Instant.now()
+        override fun millis(): Long = System.currentTimeMillis()
+    }
 
     /** Lives as long as the process; used for work that must not be tied to a screen. */
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

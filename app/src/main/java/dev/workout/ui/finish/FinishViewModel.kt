@@ -1,7 +1,9 @@
 package dev.workout.ui.finish
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -21,9 +23,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** One exercise's "Next time" values, as shown and edited on the Finish screen. */
 data class FinishItem(
@@ -66,6 +71,8 @@ class FinishViewModel(
     private val sessionRepository: SessionRepository,
     private val routineRepository: RoutineRepository,
     private val writeScope: CoroutineScope,
+    /** Holds the edited "Next time" values, so they survive the process being killed in the background. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FinishUiState())
@@ -85,6 +92,7 @@ class FinishViewModel(
         }
         val exercises = routineRepository.getRoutine(session.routineId)?.exercises.orEmpty()
             .associateBy { it.id }
+        val restored = restoredTargets()
         val items = session.exercises.mapNotNull { sessionExercise ->
             // An exercise removed from the routine since the session started has no targets to update.
             val current = exercises[sessionExercise.exerciseId] ?: return@mapNotNull null
@@ -101,7 +109,7 @@ class FinishViewModel(
                 kind = sessionExercise.kind,
                 durationSec = current.targetDurationSec,
                 distance = current.targetDistance,
-            )
+            ).let { item -> restored[item.exerciseId]?.applyTo(item) ?: item }
         }
         _uiState.update {
             it.copy(
@@ -201,14 +209,37 @@ class FinishViewModel(
     }
 
     private fun updateItem(exerciseId: String, change: (FinishItem) -> FinishItem) {
-        _uiState.update { state ->
+        val state = _uiState.updateAndGet { state ->
             state.copy(items = state.items.map { if (it.exerciseId == exerciseId) change(it) else it })
+        }
+        savedState[TARGETS_KEY] = json.encodeToString(state.items.associate { it.exerciseId to SavedTarget.of(it) })
+    }
+
+    private fun restoredTargets(): Map<String, SavedTarget> = savedState.get<String>(TARGETS_KEY)
+        ?.let { runCatching { json.decodeFromString<Map<String, SavedTarget>>(it) }.getOrNull() }
+        .orEmpty()
+
+    @Serializable
+    private data class SavedTarget(
+        val sets: Int,
+        val reps: Int,
+        val weight: Double,
+        val durationSec: Int,
+        val distance: Double,
+    ) {
+        fun applyTo(item: FinishItem) =
+            item.copy(sets = sets, reps = reps, weight = weight, durationSec = durationSec, distance = distance)
+
+        companion object {
+            fun of(item: FinishItem) = SavedTarget(item.sets, item.reps, item.weight, item.durationSec, item.distance)
         }
     }
 
     companion object {
         /** "Next time" needs at least one set, or the next session would start empty. */
         const val MIN_SETS = 1
+        private const val TARGETS_KEY = "nextTargets"
+        private val json = Json { ignoreUnknownKeys = true }
 
         fun factory(container: AppContainer, sessionId: String): ViewModelProvider.Factory =
             viewModelFactory {
@@ -218,6 +249,7 @@ class FinishViewModel(
                         container.sessionRepository,
                         container.routineRepository,
                         container.applicationScope,
+                        createSavedStateHandle(),
                     )
                 }
             }

@@ -134,25 +134,35 @@ class RoomSessionRepository(
 
     override suspend fun updateSetWeight(setId: String, weight: Double) {
         val normalized = Weight.normalize(weight)
-        db.withTransaction {
-            val set = editableSet(setId)
-            val now = clock.millis()
-            val changed = dao.getSetsForSessionExercise(set.sessionExerciseId)
-                .filter { other ->
-                    other.id == set.id || (other.setNumber > set.setNumber && !other.completed)
-                }
-                .filter { it.weight != normalized }
-                .map { it.copy(weight = normalized, updatedAt = now) }
-            if (changed.isNotEmpty()) dao.updateSets(changed)
-        }
+        db.withTransaction { carryWeightDown(editableSet(setId), normalized) }
+    }
+
+    /**
+     * Writes [weight] (null = not logged) to [set] and to the later unchecked sets of its exercise.
+     * Clearing carries down too: the field saves on every keystroke, so backspacing "135" to empty
+     * passes through 13 and 1, and those must not be left behind on the later sets.
+     */
+    private suspend fun carryWeightDown(set: SessionSetEntity, weight: Double?) {
+        val now = clock.millis()
+        val changed = dao.getSetsForSessionExercise(set.sessionExerciseId)
+            .filter { other ->
+                other.id == set.id || (other.setNumber > set.setNumber && !other.completed)
+            }
+            .filter { it.weight != weight }
+            .map { it.copy(weight = weight, updatedAt = now) }
+        if (changed.isNotEmpty()) dao.updateSets(changed)
     }
 
     override suspend fun clearSetValue(setId: String, field: LoggedField) {
         db.withTransaction {
             val set = editableSet(setId)
+            if (field == LoggedField.WEIGHT) {
+                if (set.weight != null) carryWeightDown(set, null)
+                return@withTransaction
+            }
             val cleared = when (field) {
                 LoggedField.REPS -> set.copy(reps = null)
-                LoggedField.WEIGHT -> set.copy(weight = null)
+                LoggedField.WEIGHT -> error("handled above")
                 LoggedField.DURATION -> set.copy(durationSec = null)
                 LoggedField.DISTANCE -> set.copy(distance = null)
             }
@@ -287,8 +297,8 @@ class RoomSessionRepository(
                 ),
             )
             nextTargets.forEach { target ->
-                require(target.sets >= 0 && target.reps >= 0 && (target.durationSec ?: 0) >= 0) {
-                    "Targets must not be negative"
+                require(target.sets >= 1 && target.reps >= 0 && (target.durationSec ?: 0) >= 0) {
+                    "Targets need at least one set and no negative values"
                 }
                 val exercise = requireNotNull(routineDao.getExercise(target.exerciseId)) {
                     "Unknown exercise ${target.exerciseId}"

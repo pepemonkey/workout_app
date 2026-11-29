@@ -31,8 +31,8 @@ interface SessionRepository {
     suspend fun updateSetWeight(setId: String, weight: Double)
 
     /**
-     * Sets one logged value back to "not logged" (null). Only that set changes; nothing is carried down,
-     * and the checkbox is left as it is.
+     * Sets one logged value back to "not logged" (null), leaving the checkbox as it is. A cleared weight
+     * carries down to the later unchecked sets, like [updateSetWeight]; other fields change only this set.
      */
     suspend fun clearSetValue(setId: String, field: LoggedField)
 

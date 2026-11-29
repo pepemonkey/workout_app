@@ -1,7 +1,9 @@
 package dev.workout.ui.editor
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -21,9 +23,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** One exercise row in the editor. [key] is stable for the UI; [id] is null until it's saved. */
+@Serializable
 data class ExerciseRow(
     val key: String,
     val id: String?,
@@ -70,6 +76,8 @@ class RoutineEditorViewModel(
     private val routineId: String?,
     private val routineRepository: RoutineRepository,
     private val sessionRepository: SessionRepository,
+    /** Holds the unsaved draft, so it survives the process being killed in the background. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null))
@@ -85,7 +93,8 @@ class RoutineEditorViewModel(
     private suspend fun load() {
         if (routineId == null) {
             original = RoutineDraft("", emptyList())
-            setDraft(name = "", exercises = emptyList(), loading = false)
+            val restored = restoredDraft()
+            setDraft(name = restored?.name.orEmpty(), exercises = restored?.exercises.orEmpty(), loading = false)
             return
         }
         val routine = routineRepository.getRoutine(routineId)
@@ -109,7 +118,9 @@ class RoutineEditorViewModel(
         }
         original = draftOf(routine.name, rows)
         _uiState.update { it.copy(locked = locked) }
-        setDraft(name = routine.name, exercises = rows, loading = false)
+        // A locked routine can't be edited, so a restored draft is dropped.
+        val restored = if (locked) null else restoredDraft()
+        setDraft(name = restored?.name ?: routine.name, exercises = restored?.exercises ?: rows, loading = false)
     }
 
     fun onNameChange(name: String) = edit { it.copy(name = name) }
@@ -263,11 +274,20 @@ class RoutineEditorViewModel(
 
     /** Applies a draft change unless the routine is locked, then recomputes dirty and problems. */
     private fun edit(change: (RoutineEditorUiState) -> RoutineEditorUiState) {
-        _uiState.update { state ->
-            if (state.loading || state.locked || state.notFound) return@update state
+        val state = _uiState.updateAndGet { state ->
+            if (state.loading || state.locked || state.notFound) return@updateAndGet state
             change(state).withDerived()
         }
+        if (!state.loading && !state.locked && !state.notFound) {
+            savedState[DRAFT_KEY] = json.encodeToString(SavedDraft(state.name, state.exercises))
+        }
     }
+
+    private fun restoredDraft(): SavedDraft? = savedState.get<String>(DRAFT_KEY)
+        ?.let { runCatching { json.decodeFromString<SavedDraft>(it) }.getOrNull() }
+
+    @Serializable
+    private data class SavedDraft(val name: String, val exercises: List<ExerciseRow>)
 
     private fun setDraft(name: String, exercises: List<ExerciseRow>, loading: Boolean) {
         _uiState.update { it.copy(name = name, exercises = exercises, loading = loading).withDerived() }
@@ -288,10 +308,17 @@ class RoutineEditorViewModel(
     companion object {
         const val DEFAULT_SETS = 3
         const val DEFAULT_REPS = 10
+        private const val DRAFT_KEY = "draft"
+        private val json = Json { ignoreUnknownKeys = true }
 
         fun factory(container: AppContainer, routineId: String?): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                RoutineEditorViewModel(routineId, container.routineRepository, container.sessionRepository)
+                RoutineEditorViewModel(
+                    routineId,
+                    container.routineRepository,
+                    container.sessionRepository,
+                    createSavedStateHandle(),
+                )
             }
         }
     }
