@@ -46,6 +46,38 @@ class RoutinesViewModelTest : DatabaseTest() {
     }
 
     @Test
+    fun finishingASessionChecksThatRoutinesDoneThisWeekBox() = runTest {
+        val (push, legs) = seed()
+        val vm = viewModel()
+        vm.uiState.test {
+            val before = awaitUntil { it.routines.isNotEmpty() }
+            assertEquals(listOf(false, false), before.routines.map { it.doneThisWeek })
+
+            val session = sessionRepository.startSession(push.id)
+            sessionRepository.finishSession(session.id, emptyList(), null)
+            val after = awaitUntil { state -> state.routines.first { it.id == push.id }.doneThisWeek }
+            assertEquals(false, after.routines.first { it.id == legs.id }.doneThisWeek)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun doneThisWeekClearsOnceANewWeekStarts() = runTest {
+        val (push) = seed()
+        // The test clock starts on Monday 2026-11-02; finish then, and open the screen the next Sunday.
+        val session = sessionRepository.startSession(push.id)
+        sessionRepository.finishSession(session.id, emptyList(), null)
+        clock.now = java.time.Instant.parse("2026-11-08T15:00:00Z") // Sunday 09:00 in Chicago
+        viewModel().uiState.test {
+            val state = awaitUntil { it.routines.isNotEmpty() && it.routines[0].lastDone != LastDone.NEVER }
+            val item = state.routines.first { it.id == push.id }
+            assertEquals(false, item.doneThisWeek)
+            assertEquals("Last done: 6 days ago", item.lastDone)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun showsRoutinesInSortOrderWithExerciseCounts() = runTest {
         val routines = seed()
         viewModel().uiState.test {

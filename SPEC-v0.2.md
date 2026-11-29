@@ -93,7 +93,25 @@ A cardio session entry is one `session_set` row that uses the duration/distance 
 
 ---
 
+## M9: Done this week
+
+Requested by owner in chat: "keep [the days-ago line], but we also have a checkmark box on the right that marks that it has been done this week with the week restarting on Sunday".
+
+- [ ] Each routine card keeps its "Last done" line and gets a read-only checkmark box at its right edge
+- [ ] The box is checked when the routine's latest completion falls in the current week. Weeks start on **Sunday** and are computed in the injected `Clock`'s zone
+- [ ] It clears by itself when a new week starts (no stored state; it is derived from `observeLastCompletedByRoutine`)
+- [ ] Tapping the box does nothing; it is a status indicator, not an input
+- [ ] No schema change
+
+### Required tests
+
+- The week function: done earlier this week (including Sunday 00:00), done last Saturday night (not this week), never done, and a zone boundary
+- Routines ViewModel (Turbine): finishing a session checks that routine's box and leaves the others unchecked
+
+---
+
 ## Milestones (added)
 
 8. **M7: Last completed.** Repository query, label function, Routines card, tests.
 9. **M8: Cardio exercises.** Schema v3 with migration and migration test, editor/Session/Finish/History changes, tests.
+10. **M9: Done this week.** Week function, checkmark on the Routines card, tests.

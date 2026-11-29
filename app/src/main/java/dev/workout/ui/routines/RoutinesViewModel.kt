@@ -27,6 +27,8 @@ data class RoutineItem(
     val exerciseCount: Int,
     /** "Last done: yesterday", or "Not done yet". */
     val lastDone: String = LastDone.NEVER,
+    /** Finished at least once in the current Sunday-to-Saturday week. */
+    val doneThisWeek: Boolean = false,
 )
 
 data class ResumeCard(
@@ -79,6 +81,7 @@ class RoutinesViewModel(
                     name = it.name,
                     exerciseCount = it.exercises.size,
                     lastDone = LastDone.label(lastCompleted[it.id], now, clock.zone),
+                    doneThisWeek = LastDone.isThisWeek(lastCompleted[it.id], now, clock.zone),
                 )
             },
             resume = inProgress?.let { ResumeCard(it.id, it.routineName, it.startedAt, it.zoneId) },

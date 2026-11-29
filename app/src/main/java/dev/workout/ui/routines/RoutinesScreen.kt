@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.ui.Formatters
@@ -139,6 +142,20 @@ fun RoutinesScreen(
                             )
                         }
                         TextButton(onClick = { onEditRoutine(routine.id) }) { Text("Edit") }
+                        // Read-only: checked when the routine was finished this week (weeks start Sunday).
+                        Checkbox(
+                            checked = routine.doneThisWeek,
+                            onCheckedChange = null,
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .semantics {
+                                    contentDescription = if (routine.doneThisWeek) {
+                                        "Done this week"
+                                    } else {
+                                        "Not done this week"
+                                    }
+                                },
+                        )
                     }
                 }
             }
