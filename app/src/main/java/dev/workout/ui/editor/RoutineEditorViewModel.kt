@@ -12,6 +12,7 @@ import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseDraft
 import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.RoutineDraft
+import dev.workout.domain.model.Swim
 import dev.workout.domain.model.Weight
 import dev.workout.domain.repository.RoutineInUseException
 import dev.workout.domain.repository.RoutineRepository
@@ -44,6 +45,10 @@ data class ExerciseRow(
     val distance: Double = 0.0,
     /** Cardio target incline, percent. */
     val incline: Double = 0.0,
+    /** Swim interval, whole seconds. */
+    val intervalSec: Int = 0,
+    /** Swim yards per rep. */
+    val yards: Int = 0,
 )
 
 data class RoutineEditorUiState(
@@ -117,6 +122,8 @@ class RoutineEditorViewModel(
                 durationSec = it.targetDurationSec,
                 distance = it.targetDistance,
                 incline = it.targetIncline,
+                intervalSec = it.targetIntervalSec,
+                yards = it.targetYards,
             )
         }
         original = draftOf(routine.name, rows)
@@ -144,9 +151,13 @@ class RoutineEditorViewModel(
     fun onWeightStep(key: String, steps: Int) =
         editRow(key) { it.copy(weight = Weight.normalize(it.weight + steps * Weight.STEP)) }
 
-    /** Cardio is one entry of time and distance, so switching to it sets the target sets to 1. */
+    /** Cardio and swim are one entry each, so switching to either sets the target sets to 1. */
     fun onKindChange(key: String, kind: ExerciseKind) = editRow(key) {
-        if (kind == ExerciseKind.CARDIO) it.copy(kind = kind, sets = RoutineDraft.MIN_SETS) else it.copy(kind = kind)
+        if (kind == ExerciseKind.CARDIO || kind == ExerciseKind.SWIM) {
+            it.copy(kind = kind, sets = RoutineDraft.MIN_SETS)
+        } else {
+            it.copy(kind = kind)
+        }
     }
 
     fun onDurationChange(key: String, durationSec: Int) =
@@ -166,6 +177,18 @@ class RoutineEditorViewModel(
 
     fun onInclineStep(key: String, steps: Int) =
         editRow(key) { it.copy(incline = Cardio.normalizeIncline(it.incline + steps * Cardio.INCLINE_STEP)) }
+
+    /** Swim count uses [onRepsChange] and [onRepsStep]. */
+    fun onIntervalChange(key: String, intervalSec: Int) =
+        editRow(key) { it.copy(intervalSec = intervalSec.coerceAtLeast(0)) }
+
+    fun onIntervalStep(key: String, steps: Int) =
+        editRow(key) { it.copy(intervalSec = (it.intervalSec + steps * Swim.INTERVAL_STEP_SEC).coerceAtLeast(0)) }
+
+    fun onYardsChange(key: String, yards: Int) = editRow(key) { it.copy(yards = Swim.normalizeYards(yards)) }
+
+    fun onYardsStep(key: String, steps: Int) =
+        editRow(key) { it.copy(yards = Swim.normalizeYards(it.yards + steps * Swim.YARDS_STEP)) }
 
     /** Appends a blank exercise with default targets: 3 sets of 10 at 0 lb. */
     fun onAddExercise() = edit { state ->
@@ -311,7 +334,17 @@ class RoutineEditorViewModel(
         name = name,
         exercises = rows.map {
             ExerciseDraft(
-                it.id, it.name, it.sets, it.reps, it.weight, it.kind, it.durationSec, it.distance, it.incline,
+                id = it.id,
+                name = it.name,
+                targetSets = it.sets,
+                targetReps = it.reps,
+                targetWeight = it.weight,
+                kind = it.kind,
+                targetDurationSec = it.durationSec,
+                targetDistance = it.distance,
+                targetIncline = it.incline,
+                targetIntervalSec = it.intervalSec,
+                targetYards = it.yards,
             )
         },
     )
