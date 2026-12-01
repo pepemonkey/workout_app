@@ -6,7 +6,7 @@ An offline Android workout tracker in Kotlin, Compose and Room. The shared workf
 - `SPEC.md`: the current product spec, covering the data model, screens, acceptance criteria and tech stack. When a feature changes specified behaviour, Claude updates `SPEC.md` during planning. Qwen never edits it.
 - `SPEC-v0.1.md` and `SPEC-v0.2.md`: historical. Don't edit them.
 - `PROGRESS.md`: history. Milestones M0 to M9 built v0. After that, there's one entry per shipped version.
-- `docs/features/<slug>/`: the plan, tasks, reviews and run log for each feature.
+- `.claude/tasks/<slug>/`: each feature's plan, numbered task files (what Qwen reads), reviews and run log.
 
 ## Commands
 - Gate: `./gradlew assembleDebug test` (run through `_harness/bin/verify.sh`, which sets `JAVA_HOME`)
