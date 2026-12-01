@@ -109,6 +109,30 @@ fun swimExercise(
 /** Every set checked, so the exercise counts as done. */
 fun WatchSessionExercise.asDone(): WatchSessionExercise = copy(sets = sets.map { it.copy(completed = true) })
 
+/** The same exercise with a suggested next-time target, its id taken from the exercise. */
+fun WatchSessionExercise.withNext(
+    sets: Int,
+    reps: Int,
+    weight: Double,
+    durationSec: Int = 0,
+    distance: Double = 0.0,
+    incline: Double = 0.0,
+    intervalSec: Int = 0,
+    yards: Int = 0,
+): WatchSessionExercise = copy(
+    next = WatchNextTarget(
+        exerciseId = exerciseId,
+        sets = sets,
+        reps = reps,
+        weight = weight,
+        durationSec = durationSec,
+        distance = distance,
+        incline = incline,
+        intervalSec = intervalSec,
+        yards = yards,
+    ),
+)
+
 /** A state with a session over [exercises], or a sessionless one when called with no exercises. */
 fun stateWith(
     vararg exercises: WatchSessionExercise,
