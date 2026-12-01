@@ -30,3 +30,6 @@ Note: `.claude/settings.json` gained `additionalDirectories` (owner request). Sa
 
 ### 05-session: APPROVED (cycles 1/3)
 - c1: session b54e108c; gate PASS, guard CLEAN (+6 tests); review APPROVED
+
+### 06-finish: APPROVED (cycles 1/3)
+- c1: session 778e0289; gate PASS, guard CLEAN (+4 tests); review APPROVED

@@ -12,6 +12,7 @@ import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.NextTarget
 import dev.workout.domain.model.SessionStatus
+import dev.workout.domain.model.Swim
 import dev.workout.domain.model.Weight
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.repository.RoutineRepository
@@ -48,6 +49,10 @@ data class FinishItem(
     val distance: Double = 0.0,
     /** Cardio "Next time" incline, percent. */
     val incline: Double = 0.0,
+    /** Swim "Next time" interval, whole seconds. */
+    val intervalSec: Int = 0,
+    /** Swim "Next time" yards per rep. */
+    val yards: Int = 0,
 )
 
 data class FinishUiState(
@@ -112,6 +117,8 @@ class FinishViewModel(
                 durationSec = current.targetDurationSec,
                 distance = current.targetDistance,
                 incline = current.targetIncline,
+                intervalSec = current.targetIntervalSec,
+                yards = current.targetYards,
             ).let { item -> restored[item.exerciseId]?.applyTo(item) ?: item }
         }
         _uiState.update {
@@ -172,6 +179,23 @@ class FinishViewModel(
         it.copy(incline = Cardio.normalizeIncline(it.incline + steps * Cardio.INCLINE_STEP))
     }
 
+    /** Swim count uses [onRepsChange] and [onRepsStep]. */
+    fun onIntervalChange(exerciseId: String, intervalSec: Int) = updateItem(exerciseId) {
+        it.copy(intervalSec = intervalSec.coerceAtLeast(0))
+    }
+
+    fun onIntervalStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(intervalSec = (it.intervalSec + steps * Swim.INTERVAL_STEP_SEC).coerceAtLeast(0))
+    }
+
+    fun onYardsChange(exerciseId: String, yards: Int) = updateItem(exerciseId) {
+        it.copy(yards = Swim.normalizeYards(yards))
+    }
+
+    fun onYardsStep(exerciseId: String, steps: Int) = updateItem(exerciseId) {
+        it.copy(yards = Swim.normalizeYards(it.yards + steps * Swim.YARDS_STEP))
+    }
+
     fun onNotesChange(notes: String) {
         _uiState.update { it.copy(notes = notes) }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -187,10 +211,19 @@ class FinishViewModel(
         if (state.loading || state.saving || state.saved) return
         _uiState.update { it.copy(saving = true, error = null) }
         val targets = state.items.map {
-            if (it.kind == ExerciseKind.CARDIO) {
-                NextTarget(it.exerciseId, it.sets, it.reps, it.weight, it.durationSec, it.distance, it.incline)
-            } else {
-                NextTarget(it.exerciseId, it.sets, it.reps, it.weight)
+            when (it.kind) {
+                ExerciseKind.CARDIO ->
+                    NextTarget(it.exerciseId, it.sets, it.reps, it.weight, it.durationSec, it.distance, it.incline)
+                ExerciseKind.SWIM ->
+                    NextTarget(
+                        it.exerciseId,
+                        it.sets,
+                        it.reps,
+                        it.weight,
+                        intervalSec = it.intervalSec,
+                        yards = it.yards,
+                    )
+                ExerciseKind.WEIGHTS -> NextTarget(it.exerciseId, it.sets, it.reps, it.weight)
             }
         }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -238,6 +271,9 @@ class FinishViewModel(
         val durationSec: Int,
         val distance: Double,
         val incline: Double = 0.0,
+        // Defaults keep target state saved before swim existed decodable.
+        val intervalSec: Int = 0,
+        val yards: Int = 0,
     ) {
         fun applyTo(item: FinishItem) =
             item.copy(
@@ -247,11 +283,22 @@ class FinishViewModel(
                 durationSec = durationSec,
                 distance = distance,
                 incline = incline,
+                intervalSec = intervalSec,
+                yards = yards,
             )
 
         companion object {
             fun of(item: FinishItem) =
-                SavedTarget(item.sets, item.reps, item.weight, item.durationSec, item.distance, item.incline)
+                SavedTarget(
+                    item.sets,
+                    item.reps,
+                    item.weight,
+                    item.durationSec,
+                    item.distance,
+                    item.incline,
+                    item.intervalSec,
+                    item.yards,
+                )
         }
     }
 
