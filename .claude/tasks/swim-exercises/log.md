@@ -18,3 +18,6 @@ Note: `.claude/settings.json` gained `additionalDirectories` (owner request). Sa
 
 ### 01-domain: APPROVED (cycles 1/3)
 - c1:  Qwen done; gate PASS, guard CLEAN; review APPROVED (temporary INTERVAL error branch replaced in 03)
+
+### 02-schema: APPROVED (cycles 1/3)
+- c1: Qwen done; gate PASS, guard CLEAN (+4 tests); review APPROVED

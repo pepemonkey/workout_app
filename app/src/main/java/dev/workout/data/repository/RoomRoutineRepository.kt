@@ -11,6 +11,7 @@ import dev.workout.domain.model.ExerciseDraft
 import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.Routine
 import dev.workout.domain.model.RoutineDraft
+import dev.workout.domain.model.Swim
 import dev.workout.domain.model.Weight
 import dev.workout.domain.repository.RoutineInUseException
 import dev.workout.domain.repository.RoutineRepository
@@ -65,6 +66,8 @@ class RoomRoutineRepository(
                         targetDurationSec = exercise.targetDurationSec.coerceAtLeast(0),
                         targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
                         targetIncline = Cardio.normalizeIncline(exercise.targetIncline),
+                        targetIntervalSec = exercise.targetIntervalSec.coerceAtLeast(0),
+                        targetYards = Swim.normalizeYards(exercise.targetYards),
                         createdAt = now,
                         updatedAt = now,
                     )
@@ -126,6 +129,8 @@ class RoomRoutineRepository(
                         targetDurationSec = exercise.targetDurationSec,
                         targetDistance = Cardio.normalizeDistance(exercise.targetDistance),
                         targetIncline = Cardio.normalizeIncline(exercise.targetIncline),
+                        targetIntervalSec = exercise.targetIntervalSec.coerceAtLeast(0),
+                        targetYards = Swim.normalizeYards(exercise.targetYards),
                     )
                     if (updated != current) changed += updated.copy(updatedAt = now)
                 }
@@ -170,11 +175,13 @@ class RoomRoutineRepository(
         targetDurationSec = draft.targetDurationSec,
         targetDistance = Cardio.normalizeDistance(draft.targetDistance),
         targetIncline = Cardio.normalizeIncline(draft.targetIncline),
+        targetIntervalSec = draft.targetIntervalSec.coerceAtLeast(0),
+        targetYards = Swim.normalizeYards(draft.targetYards),
         createdAt = now,
         updatedAt = now,
     )
 
-    /** A cardio exercise is always one entry per session. */
+    /** A cardio or swim exercise is always one entry per session. */
     private fun targetSetsFor(kind: ExerciseKind, sets: Int): Int =
-        if (kind == ExerciseKind.CARDIO) 1 else sets
+        if (kind == ExerciseKind.CARDIO || kind == ExerciseKind.SWIM) 1 else sets
 }

@@ -33,7 +33,7 @@ data class ExerciseEntity(
     val targetSets: Int,
     val targetReps: Int,
     val targetWeight: Double,
-    /** WEIGHTS or CARDIO (schema v3). */
+    /** WEIGHTS, CARDIO or SWIM (schema v3). */
     @ColumnInfo(defaultValue = "WEIGHTS") val kind: String = "WEIGHTS",
     /** Cardio target time, whole seconds. */
     @ColumnInfo(defaultValue = "0") val targetDurationSec: Int = 0,
@@ -41,6 +41,10 @@ data class ExerciseEntity(
     @ColumnInfo(defaultValue = "0") val targetDistance: Double = 0.0,
     /** Cardio target incline, percent (schema v4). */
     @ColumnInfo(defaultValue = "0") val targetIncline: Double = 0.0,
+    /** Swim target interval, whole seconds (schema v5). */
+    @ColumnInfo(defaultValue = "0") val targetIntervalSec: Int = 0,
+    /** Swim target yards per rep (schema v5). */
+    @ColumnInfo(defaultValue = "0") val targetYards: Int = 0,
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
@@ -124,6 +128,12 @@ data class SessionSetEntity(
     @ColumnInfo(defaultValue = "0") val targetIncline: Double = 0.0,
     /** Cardio incline actually used, percent; null = not logged yet. */
     val incline: Double? = null,
+    /** Swim plan for this entry: interval, whole seconds (schema v5). */
+    @ColumnInfo(defaultValue = "0") val targetIntervalSec: Int = 0,
+    /** Swim plan for this entry: yards per rep (schema v5). */
+    @ColumnInfo(defaultValue = "0") val targetYards: Int = 0,
+    /** Swim interval actually done, whole seconds; null = not logged yet. */
+    val intervalSec: Int? = null,
     val completed: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
