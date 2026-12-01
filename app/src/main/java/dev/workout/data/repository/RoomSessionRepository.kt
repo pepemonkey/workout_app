@@ -167,6 +167,7 @@ class RoomSessionRepository(
                 LoggedField.DURATION -> set.copy(durationSec = null)
                 LoggedField.DISTANCE -> set.copy(distance = null)
                 LoggedField.INCLINE -> set.copy(incline = null)
+                LoggedField.INTERVAL -> error("Swim interval is not stored yet")
             }
             if (cleared == set) return@withTransaction
             dao.updateSets(listOf(cleared.copy(updatedAt = clock.millis())))

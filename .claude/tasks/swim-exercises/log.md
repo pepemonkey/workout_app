@@ -13,3 +13,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 - c1: session <id>, Qwen gate PASS; review CHANGES (reviews/01-c1.md)
 - c2: resumed, Qwen gate PASS; review APPROVED
 -->
+
+### 01-domain: APPROVED (cycles 1/3)
+- c1:  Qwen done; gate PASS, guard CLEAN; review APPROVED (temporary INTERVAL error branch replaced in 03)
