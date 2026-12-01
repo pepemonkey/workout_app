@@ -5,7 +5,7 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 - Branch: `feat/wear-companion`
 - Worktree: `/home/andlee1029/claude_projects/.worktrees/workout_app/wear-companion`
 - Base SHA: `b799c6824e71bcfbed1dd0d723099beb55c9c303`
-- Phase: IMPLEMENTING   <!-- PLANNING → IMPLEMENTING → FINAL_REVIEW → SHIPPED | BLOCKED -->
+- Phase: FINAL_REVIEW   <!-- PLANNING → IMPLEMENTING → FINAL_REVIEW → SHIPPED | BLOCKED -->
 
 ## Tasks
 <!-- One block per task. Example:
@@ -38,5 +38,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 ### 08-wear-finish-viewmodel: APPROVED (cycles 1/3), commit af75c21
 - c1: session d11854cd-a98f-4b6c-93e9-bb550b73ec48, gate PASS, guard CLEAN; review APPROVED
 
-### 09-wear-ui: IN PROGRESS
+### 09-wear-ui: APPROVED (cycles 2/3), commit 1af5cd6
 - c1: session aa7e55b8-6d42-4220-bd96-cbe0a2f450ea, gate PASS, guard CLEAN; review CHANGES (reviews/09-wear-ui-c1.md)
+- c2: resumed, gate PASS, guard CLEAN; review APPROVED
