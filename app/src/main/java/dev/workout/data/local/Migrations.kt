@@ -65,4 +65,18 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+/**
+ * v4 → v5: swim exercises — interval in whole seconds and yards per rep. Same approach as v3 → v4:
+ * plain ADD COLUMN with defaults, so existing rows get zero swim targets and an unlogged interval.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercise` ADD COLUMN `targetIntervalSec` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `exercise` ADD COLUMN `targetYards` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `session_set` ADD COLUMN `targetIntervalSec` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `session_set` ADD COLUMN `targetYards` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `session_set` ADD COLUMN `intervalSec` INTEGER")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

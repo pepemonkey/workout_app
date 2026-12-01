@@ -45,9 +45,12 @@ interface SessionRepository {
     /** Cardio: the incline actually used, in percent (rounded to 0.5). */
     suspend fun updateSetIncline(setId: String, incline: Double)
 
+    /** Swim interval done, whole seconds (>= 0). */
+    suspend fun updateSetInterval(setId: String, intervalSec: Int)
+
     /**
      * Checking a set with no logged values fills them from its target (reps and weight, or time, distance
-     * and incline for cardio); entered values are kept.
+     * and incline for cardio, or count and interval for swim); entered values are kept.
      */
     suspend fun setSetCompleted(setId: String, completed: Boolean)
 

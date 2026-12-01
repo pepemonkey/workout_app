@@ -11,6 +11,7 @@ import dev.workout.domain.model.LoggedField
 import dev.workout.domain.model.SessionExercise
 import dev.workout.domain.model.SessionSet
 import dev.workout.domain.model.SessionStatus
+import dev.workout.domain.model.Swim
 import dev.workout.domain.model.Weight
 import dev.workout.domain.repository.SessionRepository
 import kotlinx.coroutines.CoroutineScope
@@ -125,6 +126,17 @@ class SessionViewModel(
         val set = currentSet(setId) ?: return@write
         val base = set.incline ?: set.targetIncline
         repository.updateSetIncline(setId, Cardio.normalizeIncline(base + steps * Cardio.INCLINE_STEP))
+    }
+
+    fun onIntervalChange(setId: String, intervalSec: Int) = write {
+        repository.updateSetInterval(setId, intervalSec.coerceAtLeast(0))
+    }
+
+    /** Steps the interval by 5 seconds, starting from the target when nothing is logged. */
+    fun onIntervalStep(setId: String, steps: Int) = write {
+        val set = currentSet(setId) ?: return@write
+        val base = set.intervalSec ?: set.targetIntervalSec
+        repository.updateSetInterval(setId, (base + steps * Swim.INTERVAL_STEP_SEC).coerceAtLeast(0))
     }
 
     fun onCheckedChange(setId: String, checked: Boolean) = write {

@@ -83,6 +83,8 @@ fun SessionDestination(
             onDistanceStep = viewModel::onDistanceStep,
             onInclineChange = viewModel::onInclineChange,
             onInclineStep = viewModel::onInclineStep,
+            onIntervalChange = viewModel::onIntervalChange,
+            onIntervalStep = viewModel::onIntervalStep,
             onCheckedChange = viewModel::onCheckedChange,
             onAddSet = viewModel::onAddSet,
             onRemoveSet = viewModel::onRemoveSet,
@@ -107,6 +109,8 @@ class SessionActions(
     val onDistanceStep: (setId: String, steps: Int) -> Unit,
     val onInclineChange: (setId: String, incline: Double) -> Unit,
     val onInclineStep: (setId: String, steps: Int) -> Unit,
+    val onIntervalChange: (setId: String, intervalSec: Int) -> Unit,
+    val onIntervalStep: (setId: String, steps: Int) -> Unit,
     val onCheckedChange: (setId: String, checked: Boolean) -> Unit,
     val onAddSet: (sessionExerciseId: String) -> Unit,
     val onRemoveSet: (setId: String) -> Unit,
@@ -204,6 +208,8 @@ private fun ExerciseCard(exercise: SessionExercise, actions: SessionActions) {
             val sharedTarget = SetText.sharedTargetLabel(exercise)
             if (exercise.kind == ExerciseKind.CARDIO) {
                 exercise.sets.forEach { set -> CardioEntry(set, actions) }
+            } else if (exercise.kind == ExerciseKind.SWIM) {
+                exercise.sets.forEach { set -> SwimEntry(set, actions) }
             } else {
                 sharedTarget?.let { TargetLine(it) }
                 Row(
@@ -350,6 +356,52 @@ private fun CardioEntry(set: SessionSet, actions: SessionActions) {
     }
 }
 
+/**
+ * The single entry of a swim exercise: its target and checkbox, then one labeled row each for the
+ * count and interval done. No add or remove. The interval is typed like cardio time ("1:40" or "2").
+ */
+@Composable
+private fun SwimEntry(set: SessionSet, actions: SessionActions) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TargetLine("Target: ${SetText.target(set, ExerciseKind.SWIM)}", Modifier.weight(1f))
+        Checkbox(
+            checked = set.completed,
+            onCheckedChange = { actions.onCheckedChange(set.id, it) },
+            modifier = Modifier.size(40.dp).semantics { contentDescription = "Done" },
+        )
+    }
+    CardioField("Did count") {
+        NumberStepper(
+            value = set.reps?.toString().orEmpty(),
+            keyboardType = KeyboardType.Number,
+            parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { actions.onRepsChange(set.id, it) },
+            onMinus = { actions.onRepsStep(set.id, -1) },
+            onPlus = { actions.onRepsStep(set.id, 1) },
+            modifier = Modifier.weight(1f),
+            placeholder = set.targetReps.toString(),
+            onClear = { actions.onClear(set.id, LoggedField.REPS) },
+        )
+    }
+    CardioField("Did interval") {
+        NumberStepper(
+            value = set.intervalSec?.let(Cardio::formatTimeField).orEmpty(),
+            keyboardType = KeyboardType.Ascii,
+            parse = Cardio::parseTime,
+            onValue = { actions.onIntervalChange(set.id, it) },
+            onMinus = { actions.onIntervalStep(set.id, -1) },
+            onPlus = { actions.onIntervalStep(set.id, 1) },
+            modifier = Modifier.weight(1f),
+            placeholder = Cardio.formatTimeField(set.targetIntervalSec),
+            onClear = { actions.onClear(set.id, LoggedField.INTERVAL) },
+        )
+    }
+}
+
+/**
+ * A labeled stepper row inside a cardio or swim entry: [label] in the left column, the field in the
+ * rest of the row.
+ */
 @Composable
 private fun CardioField(label: String, content: @Composable RowScope.() -> Unit) {
     Row(

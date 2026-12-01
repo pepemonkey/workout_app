@@ -209,6 +209,74 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5KeepsDataAndAddsZeroSwimValues() = runTest {
+        createDatabase(4) { db ->
+            db.execSQL("INSERT INTO routine VALUES ('r1', 'Cardio', 0, 100, 100, NULL)")
+            db.execSQL(
+                "INSERT INTO exercise (id, routineId, name, sortOrder, targetSets, targetReps, targetWeight, kind, " +
+                    "targetDurationSec, targetDistance, targetIncline, createdAt, updatedAt, deletedAt) " +
+                    "VALUES ('e1', 'r1', 'Incline run', 0, 1, 0, 0.0, 'CARDIO', 1800, 3.0, 7.5, 100, 100, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session VALUES ('s1', 'r1', 'Cardio', 'COMPLETED', 1000, 2000, " +
+                    "'America/Chicago', NULL, 1000, 2000, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session_exercise (id, sessionId, exerciseId, exerciseName, sortOrder, kind, createdAt, " +
+                    "updatedAt, deletedAt) VALUES ('se1', 's1', 'e1', 'Incline run', 0, 'CARDIO', 1000, 1000, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO session_set (id, sessionExerciseId, setNumber, reps, weight, targetReps, targetWeight, " +
+                    "completed, createdAt, updatedAt, deletedAt, targetDurationSec, targetDistance, durationSec, " +
+                    "distance, targetIncline, incline) " +
+                    "VALUES ('set1', 'se1', 1, NULL, NULL, 0, 0.0, 1, 1000, 1500, NULL, 1800, 3.0, 1710, 3.1, 7.5, 6.0)",
+            )
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            // Pre-swim values survived.
+            val exercise = db.rawRow("exercise", "e1")
+            assertEquals("CARDIO", exercise["kind"])
+            assertEquals(1800L, exercise["targetDurationSec"])
+            assertEquals(3.0, exercise["targetDistance"])
+            assertEquals(7.5, exercise["targetIncline"])
+            assertEquals(100L, exercise.updatedAt)
+
+            val set1 = db.rawRow("session_set", "set1")
+            assertEquals(1710L, set1["durationSec"])
+            assertEquals(3.1, set1["distance"])
+            assertEquals(6.0, set1["incline"])
+            assertEquals(1500L, set1.updatedAt)
+
+            // Existing rows got the zero swim defaults, and an interval that was never logged.
+            assertEquals(0L, exercise["targetIntervalSec"])
+            assertEquals(0L, exercise["targetYards"])
+            assertEquals(0L, set1["targetIntervalSec"])
+            assertEquals(0L, set1["targetYards"])
+            assertEquals(null, set1["intervalSec"])
+
+            // And they read back as zeroes through the domain layer.
+            val loaded = RoomRoutineRepository(db, MutableClock()).getRoutine("r1")!!.exercises.single()
+            assertEquals(ExerciseKind.CARDIO, loaded.kind)
+            assertEquals(7.5, loaded.targetIncline, 0.0)
+            assertEquals(0, loaded.targetIntervalSec)
+            assertEquals(0, loaded.targetYards)
+
+            val entry = RoomSessionRepository(db, MutableClock()).getSession("s1")!!.exercises.single().sets.single()
+            assertEquals(6.0, entry.incline!!, 0.0)
+            assertEquals(0, entry.targetIntervalSec)
+            assertEquals(0, entry.targetYards)
+            assertEquals(null, entry.intervalSec)
+        } finally {
+            db.close()
+        }
+    }
+
     /** Creates the database exactly as the exported schema [version] describes it, then runs [fill]. */
     private fun createDatabase(version: Int, fill: (SupportSQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(schemaFile(version).readText()).jsonObject["database"]!!.jsonObject

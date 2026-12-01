@@ -74,6 +74,10 @@ fun FinishDestination(
         onDistanceStep = viewModel::onDistanceStep,
         onInclineChange = viewModel::onInclineChange,
         onInclineStep = viewModel::onInclineStep,
+        onYardsChange = viewModel::onYardsChange,
+        onYardsStep = viewModel::onYardsStep,
+        onIntervalChange = viewModel::onIntervalChange,
+        onIntervalStep = viewModel::onIntervalStep,
         onNotesChange = viewModel::onNotesChange,
         onSave = viewModel::onSave,
     )
@@ -96,6 +100,10 @@ fun FinishScreen(
     onDistanceStep: (String, Int) -> Unit,
     onInclineChange: (String, Double) -> Unit,
     onInclineStep: (String, Int) -> Unit,
+    onYardsChange: (String, Int) -> Unit,
+    onYardsStep: (String, Int) -> Unit,
+    onIntervalChange: (String, Int) -> Unit,
+    onIntervalStep: (String, Int) -> Unit,
     onNotesChange: (String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -142,7 +150,7 @@ fun FinishScreen(
                     Column(Modifier.padding(12.dp)) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (item.kind == ExerciseKind.CARDIO) {
+                            if (item.kind == ExerciseKind.CARDIO || item.kind == ExerciseKind.SWIM) {
                                 if (item.checkedSets > 0) "Checked" else "Not checked"
                             } else {
                                 "${item.checkedSets} of ${item.totalSets} sets checked"
@@ -169,6 +177,16 @@ fun FinishScreen(
                                 onDistanceStep,
                                 onInclineChange,
                                 onInclineStep,
+                            )
+                        } else if (item.kind == ExerciseKind.SWIM) {
+                            SwimNextTime(
+                                item,
+                                onRepsChange,
+                                onRepsStep,
+                                onYardsChange,
+                                onYardsStep,
+                                onIntervalChange,
+                                onIntervalStep,
                             )
                         } else {
                             LabeledStepper("Sets") {
@@ -272,6 +290,52 @@ private fun CardioNextTime(
             onValue = { onInclineChange(item.exerciseId, it) },
             onMinus = { onInclineStep(item.exerciseId, -1) },
             onPlus = { onInclineStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** A swim exercise's "Next time": count, yards per rep and interval. Count is stored in reps. */
+@Composable
+private fun SwimNextTime(
+    item: FinishItem,
+    onRepsChange: (String, Int) -> Unit,
+    onRepsStep: (String, Int) -> Unit,
+    onYardsChange: (String, Int) -> Unit,
+    onYardsStep: (String, Int) -> Unit,
+    onIntervalChange: (String, Int) -> Unit,
+    onIntervalStep: (String, Int) -> Unit,
+) {
+    LabeledStepper("Count") {
+        NumberStepper(
+            value = item.reps.toString(),
+            keyboardType = KeyboardType.Number,
+            parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { onRepsChange(item.exerciseId, it) },
+            onMinus = { onRepsStep(item.exerciseId, -1) },
+            onPlus = { onRepsStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    LabeledStepper("Yards") {
+        NumberStepper(
+            value = item.yards.toString(),
+            keyboardType = KeyboardType.Number,
+            parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+            onValue = { onYardsChange(item.exerciseId, it) },
+            onMinus = { onYardsStep(item.exerciseId, -1) },
+            onPlus = { onYardsStep(item.exerciseId, 1) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    LabeledStepper("Interval") {
+        NumberStepper(
+            value = Cardio.formatTimeField(item.intervalSec),
+            keyboardType = KeyboardType.Ascii,
+            parse = Cardio::parseTime,
+            onValue = { onIntervalChange(item.exerciseId, it) },
+            onMinus = { onIntervalStep(item.exerciseId, -1) },
+            onPlus = { onIntervalStep(item.exerciseId, 1) },
             modifier = Modifier.weight(1f),
         )
     }

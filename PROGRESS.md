@@ -181,3 +181,8 @@ Request: "for cardio add incline, not just minutes and distance" and "if i have 
   - Target and History text leave out a zero incline (`30:00 · 3 mi`); otherwise `30:00 · 3 mi · 12% incline`.
   - The Session screen's cardio entry is now a target line with the checkbox, then one labeled row each for time, distance and incline. Three steppers didn't fit side by side on the phone.
   - When every set of a weights exercise has the same target, the Session screen shows "Target: 15 × 135 lb" once under the exercise name and the rows show only the set number. History detail does the same and lists only what was done per set. If any set's target differs, each row shows its own target, as before.
+
+## v0.1.0 Swim exercises: 2026-12-01
+- New Swim kind: count × yards per rep @ interval (e.g. `10 × 100 yd @ 1:40`), logged as one entry with a did count and did interval. Each swim block is its own exercise.
+- Schema v5 adds the swim columns with plain ADD COLUMN; existing data gets zero swim values.
+- Editor, Session, Finish and History all handle swim.

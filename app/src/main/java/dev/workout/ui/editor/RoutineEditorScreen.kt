@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.workout.domain.model.Cardio
 import dev.workout.domain.model.ExerciseKind
 import dev.workout.domain.model.RoutineDraft
+import dev.workout.domain.model.Swim
 import dev.workout.domain.model.Weight
 import dev.workout.ui.components.NumberStepper
 
@@ -220,6 +221,11 @@ private fun ExerciseCard(
                         onClick = { vm.onKindChange(row.key, ExerciseKind.CARDIO) },
                         label = { Text("Cardio") },
                     )
+                    FilterChip(
+                        selected = row.kind == ExerciseKind.SWIM,
+                        onClick = { vm.onKindChange(row.key, ExerciseKind.SWIM) },
+                        label = { Text("Swim") },
+                    )
                 }
             }
             if (editable && row.kind == ExerciseKind.CARDIO) {
@@ -253,6 +259,40 @@ private fun ExerciseCard(
                         onValue = { vm.onInclineChange(row.key, it) },
                         onMinus = { vm.onInclineStep(row.key, -1) },
                         onPlus = { vm.onInclineStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else if (editable && row.kind == ExerciseKind.SWIM) {
+                Labeled("Count") {
+                    NumberStepper(
+                        value = row.reps.toString(),
+                        keyboardType = KeyboardType.Number,
+                        parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+                        onValue = { vm.onRepsChange(row.key, it) },
+                        onMinus = { vm.onRepsStep(row.key, -1) },
+                        onPlus = { vm.onRepsStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Labeled("Yards") {
+                    NumberStepper(
+                        value = row.yards.toString(),
+                        keyboardType = KeyboardType.Number,
+                        parse = { it.toIntOrNull()?.takeIf { n -> n >= 0 } },
+                        onValue = { vm.onYardsChange(row.key, it) },
+                        onMinus = { vm.onYardsStep(row.key, -1) },
+                        onPlus = { vm.onYardsStep(row.key, 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Labeled("Interval") {
+                    NumberStepper(
+                        value = Cardio.formatTimeField(row.intervalSec),
+                        keyboardType = KeyboardType.Ascii,
+                        parse = Cardio::parseTime,
+                        onValue = { vm.onIntervalChange(row.key, it) },
+                        onMinus = { vm.onIntervalStep(row.key, -1) },
+                        onPlus = { vm.onIntervalStep(row.key, 1) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -296,6 +336,8 @@ private fun ExerciseCard(
                         "Cardio · ${Cardio.formatTime(row.durationSec)}" +
                             (if (row.distance > 0.0) " · ${Cardio.formatDistanceWithUnit(row.distance)}" else "") +
                             (if (row.incline > 0.0) " · ${Cardio.formatInclineWithUnit(row.incline)}" else "")
+                    } else if (row.kind == ExerciseKind.SWIM) {
+                        "Swim · ${Swim.formatTarget(row.reps, row.yards, row.intervalSec)}"
                     } else {
                         "${row.sets} × ${row.reps} × ${Weight.format(row.weight)}"
                     },

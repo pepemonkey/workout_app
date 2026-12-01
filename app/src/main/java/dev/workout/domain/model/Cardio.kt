@@ -3,8 +3,11 @@ package dev.workout.domain.model
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Weights: sets × reps × weight. Cardio: one entry of time, distance and incline. */
-enum class ExerciseKind { WEIGHTS, CARDIO }
+/**
+ * Weights: sets × reps × weight. Cardio: one entry of time, distance and incline. Swim: one entry of
+ * count × yards @ interval.
+ */
+enum class ExerciseKind { WEIGHTS, CARDIO, SWIM }
 
 /**
  * Cardio time (whole seconds), distance (miles) and incline (percent). All parsing, rounding and

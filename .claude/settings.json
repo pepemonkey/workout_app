@@ -1,6 +1,10 @@
 {
   "permissions": {
     "defaultMode": "auto",
+    "additionalDirectories": [
+      "/home/andlee1029/claude_projects/.worktrees",
+      "/home/andlee1029/claude_projects/_harness"
+    ],
     "allow": [
       "Read",
       "Edit",
