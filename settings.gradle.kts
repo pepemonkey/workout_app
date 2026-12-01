@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "WorkoutApp"
 include(":app")
+include(":shared")
+include(":wear")

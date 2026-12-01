@@ -7,6 +7,9 @@ import dev.workout.data.repository.RoomSessionRepository
 import dev.workout.data.seed.SeedLoader
 import dev.workout.domain.repository.RoutineRepository
 import dev.workout.domain.repository.SessionRepository
+import dev.workout.wear.DataLayerStateSink
+import dev.workout.wear.WatchCommandHandler
+import dev.workout.wear.WatchStatePublisher
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -45,5 +48,13 @@ class AppContainer(context: Context) {
         SeedLoader(routineRepository) {
             appContext.assets.open(SeedLoader.ASSET_NAME).bufferedReader().use { it.readText() }
         }
+    }
+
+    val watchCommandHandler: WatchCommandHandler by lazy {
+        WatchCommandHandler(routineRepository, sessionRepository)
+    }
+
+    val watchStatePublisher: WatchStatePublisher by lazy {
+        WatchStatePublisher(routineRepository, sessionRepository, DataLayerStateSink(appContext))
     }
 }

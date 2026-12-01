@@ -186,3 +186,7 @@ Request: "for cardio add incline, not just minutes and distance" and "if i have 
 - New Swim kind: count × yards per rep @ interval (e.g. `10 × 100 yd @ 1:40`), logged as one entry with a did count and did interval. Each swim block is its own exercise.
 - Schema v5 adds the swim columns with plain ADD COLUMN; existing data gets zero swim values.
 - Editor, Session, Finish and History all handle swim.
+
+## v0.4.0 Pixel Watch companion: 2026-12-01
+- New `:wear` app: pick a routine, go through exercises one by one, log sets, review/adjust next targets, Save or Discard. Resumes a workout already in progress.
+- The phone stays the source of truth; the watch talks to it over the Wear Data Layer (no internet). New `:shared` module holds Weight/Cardio/Swim and the protocol.

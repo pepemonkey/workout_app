@@ -1,0 +1,19 @@
+<!-- 108dp launcher icon: a filled circle with a dumbbell across it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M54,12a42,42 0 1,1 0,84a42,42 0 1,1 0,-84z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,49h48v10h-48z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,40h10v28h-10z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M76,40h10v28h-10z" />
+</vector>
