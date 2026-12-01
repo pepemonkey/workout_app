@@ -22,3 +22,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 
 ### 03-phone-watch-state: APPROVED (cycles 1/3), commit ec79242
 - c1: session 8087de66-d419-417d-b3c9-c28d65bc8192, gate PASS, guard CLEAN; review APPROVED
+
+### 04-phone-command-handler: APPROVED (cycles 1/3), commit 8752815
+- c1: session 1b8ded36-ce87-4e39-a809-4b573fcdb277, gate PASS, guard CLEAN; review APPROVED
