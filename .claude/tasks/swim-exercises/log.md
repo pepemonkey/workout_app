@@ -1,0 +1,15 @@
+# Run log: swim-exercises
+
+The source of truth for resuming. Update it after every Qwen run, review and commit.
+
+- Branch: `feat/swim-exercises`
+- Worktree: `/home/andlee1029/claude_projects/.worktrees/workout_app/swim-exercises`
+- Base SHA: `d46d461ce473d9c153f996c5e63274cf661041e9`
+- Phase: IMPLEMENTING   <!-- PLANNING → IMPLEMENTING → FINAL_REVIEW → SHIPPED | BLOCKED -->
+
+## Tasks
+<!-- One block per task. Example:
+### 01-data-layer: APPROVED (cycles 2/3), commit abc1234
+- c1: session <id>, Qwen gate PASS; review CHANGES (reviews/01-c1.md)
+- c2: resumed, Qwen gate PASS; review APPROVED
+-->

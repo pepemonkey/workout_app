@@ -1,6 +1,6 @@
 # workout_app
 
-A single-user, offline Android workout tracker in Kotlin, Compose and Room. You pick a routine, log sets, and save a dated session; the logged values become the targets for next time. The data layer is built so a home-server sync can be added later without migrating data.
+A single-user, offline Android workout tracker in Kotlin, Compose and Room. Exercises are weights (sets × reps × lb), cardio (time, distance, incline) or swim (count × yards @ interval). You pick a routine, log sets, and save a dated session; the logged values become the targets for next time. The data layer is built so a home-server sync can be added later without migrating data.
 
 The shared workflow is in `../CLAUDE.md` and the `feature` skill. This file is the project reference for both Claude and Qwen. The code and its tests are the source of truth for current behaviour. Claude updates this file during planning when a feature changes the architecture, the stack or a rule here.
 
@@ -45,6 +45,7 @@ dev.workout
 - Sessions snapshot routine and exercise names, so history stays correct after a rename.
 - At most one IN_PROGRESS session exists at a time, enforced in the repository.
 - Weight is in pounds (`Double`, 0.5 lb steps). Rounding and formatting live only in `domain/model/Weight`.
+- Cardio and swim values are formatted only in `domain/model/Cardio` and `domain/model/Swim`. Swim yards are whole yards (`Int`, 25 yd steps); swim intervals are whole seconds (`Int`, 5 s steps). A swim count reuses `targetReps`/`reps`.
 - Schema changes: bump the `AppDatabase` version, write a `Migration` in `Migrations.kt`, commit the exported schema in `app/schemas/`, and add a migration test.
 
 ## Tests
