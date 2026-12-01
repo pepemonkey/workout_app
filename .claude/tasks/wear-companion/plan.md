@@ -1,7 +1,7 @@
 # wear-companion
 
 - Type: feat · Branch: `feat/wear-companion` · Base: `b799c68` · Started: 2026-12-01
-- Status: IMPLEMENTING
+- Status: DONE
 
 ## Request
 "A Pixel Watch app that goes along with the workout app. It should just allow you to select a workout, go through each exercise one by one, log, and set next workout's target."
@@ -46,15 +46,15 @@ No schema change. No `INTERNET` permission (Data Layer goes through Google Play 
 - Release signing setup.
 
 ## Acceptance criteria
-- [ ] `:shared` exists; Weight/Cardio/Swim and their tests live there; `:app` builds and all existing tests pass.
-- [ ] Every `WatchCommand` and `WatchState` round-trips through `WearJson` (tests).
-- [ ] `buildWatchState` maps routines/session and computes next targets as above (tests per kind, unchecked fallback, missing exercise).
-- [ ] `WatchCommandHandler` applies each command through the repositories; starting while in progress / unknown ids don't crash (Room in-memory tests).
-- [ ] `WatchStatePublisher` publishes on start and after each change, not for unchanged state (test with fake sink).
-- [ ] Phone manifest registers the listener service; no `INTERNET` permission anywhere.
-- [ ] `:wear` builds with applicationId `dev.workout`, watch feature declared, not standalone.
-- [ ] Watch ViewModels tested with a fake `PhoneLink` (Turbine): home list/start/unreachable, session index & navigation & toggle, set editor steps send absolute values, finish prefill/steps/save/discard confirm.
-- [ ] Watch UI: home → session → set editor → finish flow wired; session appearing/disappearing drives navigation.
+- [x] `:shared` exists; Weight/Cardio/Swim and their tests live there; `:app` builds and all existing tests pass.
+- [x] Every `WatchCommand` and `WatchState` round-trips through `WearJson` (tests).
+- [x] `buildWatchState` maps routines/session and computes next targets as above (tests per kind, unchecked fallback, missing exercise).
+- [x] `WatchCommandHandler` applies each command through the repositories; starting while in progress / unknown ids don't crash (Room in-memory tests).
+- [x] `WatchStatePublisher` publishes on start and after each change, not for unchanged state (test with fake sink).
+- [x] Phone manifest registers the listener service; no `INTERNET` permission anywhere.
+- [x] `:wear` builds with applicationId `dev.workout`, watch feature declared, not standalone.
+- [x] Watch ViewModels tested with a fake `PhoneLink` (Turbine): home list/start/unreachable, session index & navigation & toggle, set editor steps send absolute values, finish prefill/steps/save/discard confirm.
+- [x] Watch UI: home → session → set editor → finish flow wired; session appearing/disappearing drives navigation.
 
 ## Tasks
 | # | Task | Depends on |
