@@ -28,3 +28,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 
 ### 05-phone-publisher-service: APPROVED (cycles 1/3), commit 4db78a5
 - c1: , gate PASS, guard CLEAN; review APPROVED
+
+### 06-wear-skeleton: APPROVED (cycles 1/3), commit f8c0cf9
+- c1: , gate PASS, guard CLEAN; review APPROVED
