@@ -31,3 +31,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 
 ### 06-wear-skeleton: APPROVED (cycles 1/3), commit f8c0cf9
 - c1: , gate PASS, guard CLEAN; review APPROVED
+
+### 07-wear-session-viewmodels: APPROVED (cycles 1/3), commit faa0278
+- c1: session 33f92a86-f2df-4a62-aa54-6f2e63f053e5, gate PASS, guard CLEAN; review APPROVED
