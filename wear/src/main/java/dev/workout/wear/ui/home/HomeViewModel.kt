@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val loading: Boolean = true,
     val routines: List<WatchRoutine> = emptyList(),
+    /** The routine with the session in progress; null when nothing is running. */
+    val inProgressRoutineName: String? = null,
     val error: String? = null,
 )
 
@@ -32,6 +34,7 @@ class HomeViewModel(private val link: PhoneLink) : ViewModel() {
         HomeUiState(
             loading = state == null,
             routines = state?.routines.orEmpty(),
+            inProgressRoutineName = state?.session?.routineName,
             error = message,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())

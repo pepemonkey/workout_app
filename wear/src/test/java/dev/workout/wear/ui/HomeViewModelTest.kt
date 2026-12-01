@@ -7,6 +7,7 @@ import dev.workout.wear.testing.FakePhoneLink
 import dev.workout.wear.testing.MainDispatcherRule
 import dev.workout.wear.testing.awaitUntil
 import dev.workout.wear.testing.stateWith
+import dev.workout.wear.testing.weightsExercise
 import dev.workout.wear.ui.home.HomeViewModel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -47,6 +48,20 @@ class HomeViewModelTest {
             val state = awaitUntil { !it.loading }
             assertEquals(routines, state.routines)
             assertFalse(state.loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun inProgressRoutineNameFromSession() = runTest {
+        val link = FakePhoneLink(stateWith(weightsExercise(), routineName = "Push"))
+        val viewModel = HomeViewModel(link)
+        viewModel.uiState.test {
+            // Home offers Resume for the running routine instead of starting a second session.
+            assertEquals("Push", awaitUntil { it.inProgressRoutineName != null }.inProgressRoutineName)
+
+            link.mutableState.value = stateWith()
+            assertNull(awaitUntil { !it.loading && it.inProgressRoutineName == null }.inProgressRoutineName)
             cancelAndIgnoreRemainingEvents()
         }
     }
