@@ -5,7 +5,7 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 - Branch: `feat/swim-exercises`
 - Worktree: `/home/andlee1029/claude_projects/.worktrees/workout_app/swim-exercises`
 - Base SHA: `d46d461ce473d9c153f996c5e63274cf661041e9`
-- Phase: IMPLEMENTING   <!-- PLANNING → IMPLEMENTING → FINAL_REVIEW → SHIPPED | BLOCKED -->
+- Phase: FINAL_REVIEW   <!-- PLANNING → IMPLEMENTING → FINAL_REVIEW → SHIPPED | BLOCKED -->
 
 ## Tasks
 <!-- One block per task. Example:

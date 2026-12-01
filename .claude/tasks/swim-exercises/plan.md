@@ -1,7 +1,7 @@
 # swim-exercises
 
 - Type: feat · Branch: `feat/swim-exercises` · Base: `d46d461` · Started: 2026-12-01
-- Status: IMPLEMENTING
+- Status: DONE
 
 ## Request
 "Rather than just weight and cardio, I want to add swim as well to support swim workouts. It should have number of times, and intervals 1:40 for example."
@@ -32,12 +32,12 @@ Planning answers:
 - Meters / pool-length settings, per-rep logging, nested blocks, stroke type field (use the exercise name), swim in the seed file.
 
 ## Acceptance criteria
-- [ ] `ExerciseKind.SWIM` exists; `Swim` formatting matches the Behaviour examples (unit tests).
-- [ ] Schema v5 with `MIGRATION_4_5`, `5.json` committed, migration test builds a real v4 DB and checks data survives with zero swim defaults.
-- [ ] Routine repository saves and loads swim targets; swim always has targetSets 1.
-- [ ] Starting a session copies swim targets into one entry; checking fills count + interval; interval update/clear works; add/remove set rejected for swim; finish writes swim next targets.
-- [ ] Editor, Session and Finish ViewModels handle swim (Turbine tests); screens render swim controls.
-- [ ] Gate green; no existing test weakened.
+- [x] `ExerciseKind.SWIM` exists; `Swim` formatting matches the Behaviour examples (unit tests).
+- [x] Schema v5 with `MIGRATION_4_5`, `5.json` committed, migration test builds a real v4 DB and checks data survives with zero swim defaults.
+- [x] Routine repository saves and loads swim targets; swim always has targetSets 1.
+- [x] Starting a session copies swim targets into one entry; checking fills count + interval; interval update/clear works; add/remove set rejected for swim; finish writes swim next targets.
+- [x] Editor, Session and Finish ViewModels handle swim (Turbine tests); screens render swim controls.
+- [x] Gate green; no existing test weakened.
 
 ## Tasks
 | # | Task | Depends on |
