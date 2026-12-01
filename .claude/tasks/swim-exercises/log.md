@@ -14,5 +14,7 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 - c2: resumed, Qwen gate PASS; review APPROVED
 -->
 
+Note: `.claude/settings.json` gained `additionalDirectories` (owner request). Same edit is uncommitted in the main checkout; run `git -C /home/andlee1029/claude_projects/workout_app restore .claude/settings.json` before ship so main stays clean and the pull succeeds.
+
 ### 01-domain: APPROVED (cycles 1/3)
 - c1:  Qwen done; gate PASS, guard CLEAN; review APPROVED (temporary INTERVAL error branch replaced in 03)
