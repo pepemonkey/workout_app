@@ -1,49 +1,40 @@
 {
   "permissions": {
+    "defaultMode": "auto",
     "allow": [
       "Read",
       "Edit",
       "Write",
       "Glob",
       "Grep",
-      "Bash(./gradlew assembleDebug:*)",
-      "Bash(./gradlew test:*)",
-      "Bash(./gradlew clean:*)",
-      "Bash(./gradlew dependencies:*)",
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git show:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git rev-parse:*)",
-      "Bash(ls:*)",
-      "Bash(mkdir:*)",
-      "Bash(cat:*)",
-      "Bash(find:*)"
+      "Bash(/home/andlee1029/claude_projects/_harness/bin/*)",
+      "Bash(git *)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(find *)",
+      "Bash(wc *)",
+      "Bash(mkdir *)"
     ],
     "deny": [
-      "Bash(git push:*)",
-      "Bash(git reset:*)",
-      "Bash(git rebase:*)",
-      "Bash(curl:*)",
-      "Bash(wget:*)",
-      "Bash(./gradlew installDebug:*)",
-      "Edit(SPEC.md)",
-      "Write(SPEC.md)",
-      "Edit(.claude/**)",
-      "Write(.claude/**)"
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin HEAD:main*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh release delete*)"
     ]
   },
   "hooks": {
-    "Stop": [
+    "PreToolUse": [
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "bash",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/check-done.sh"]
-          }
+          { "type": "command", "command": "python3 /home/andlee1029/claude_projects/_harness/hooks/guard_edits.py" }
         ]
       }
     ]
