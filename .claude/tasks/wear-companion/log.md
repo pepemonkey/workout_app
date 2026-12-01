@@ -16,3 +16,6 @@ The source of truth for resuming. Update it after every Qwen run, review and com
 
 ### 01-shared-module: APPROVED (cycles 1/3), commit e169f33
 - c1: , gate PASS, guard CLEAN; review APPROVED
+
+### 02-wear-protocol: APPROVED (cycles 1/3), commit a1a2f32
+- c1: session 028f214e-a8ca-4d04-8c20-f887afdae63d, gate PASS, guard CLEAN; review APPROVED
